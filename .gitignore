@@ -227,3 +227,6 @@ example/compose.local.yaml
 # Benchmark: clones and run output stay local
 benchmark/repos/
 benchmark/work/
+
+# kg working notes and prototypes
+kg/.tmp/
