@@ -50,15 +50,18 @@ def _texts(monkeypatch) -> dict[str, str]:
         for r in ("cartservice", "checkoutservice")])
     monkeypatch.setattr(mcp_server, "db_find_symbol", lambda c, repos, name, k: [
         {"id": 1, "repo": "cartservice", "path": "src/cartstore/RedisCartStore.cs", "start_line": 41, "end_line": 77,
-         "symbol": "RedisCartStore > AddItemAsync", "kind": "method", "signature": "public async Task AddItemAsync(string userId)"}])
+         "symbol": "RedisCartStore > AddItemAsync", "kind": "method",
+         "signature": "public async Task AddItemAsync(string userId)"}])
     monkeypatch.setattr(mcp_server, "db_edge_references", lambda *a, **k: [
         {"repo": "cartservice", "path": "src/services/CartService.cs", "line": 30, "symbol": "CartService > AddItem",
          "kind": "code", "text": "await _cartStore.AddItemAsync(request.UserId);", "edge": "ref"},
         {"repo": "cartservice", "path": "src/Startup.cs", "line": 12, "symbol": "", "kind": "code", "text": "using cartservice;",
          "edge": "ref"}])
     monkeypatch.setattr(mcp_server, "db_trace_flow", lambda c, repos, s, t, d: [
-        {"repo": "checkoutservice", "path": "main.go", "line": 230, "to": "PlaceOrder", "edge": "ref", "text": "cs.PlaceOrder(ctx, req)"},
-        {"repo": "checkoutservice", "path": "main.go", "line": 251, "to": "chargeCard", "edge": "ref", "text": "cs.chargeCard(ctx, total)"}])
+        {"repo": "checkoutservice", "path": "main.go", "line": 230, "to": "PlaceOrder", "edge": "ref",
+         "text": "cs.PlaceOrder(ctx, req)"},
+        {"repo": "checkoutservice", "path": "main.go", "line": 251, "to": "chargeCard", "edge": "ref",
+         "text": "cs.chargeCard(ctx, total)"}])
     # called in process, outside an HTTP request: no headers, and the stub ACL ignores them anyway
     monkeypatch.setattr(mcp_server.Context, "headers", property(lambda self: {}))
     server = mcp_server.build_server(_Pool(), _Acl(), Settings())

@@ -192,7 +192,10 @@ class NatsSink:
             self.thread.join(timeout=timeout)
 
     async def _on_error(self, exc: Exception) -> None:
-        # nats-py prints a traceback per failed reconnection by default: one line is enough, it keeps retrying
+        # nats-py prints a traceback per failed reconnection by default: one line is enough, it keeps retrying.
+        # Before the first connection the loop below already said it once.
+        if not self.connected.is_set():
+            return
         print(f"events: {self.cfg.url}: {type(exc).__name__} {exc}".rstrip(), file=sys.stderr, flush=True)
 
     async def _main(self) -> None:

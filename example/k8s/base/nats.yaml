@@ -1,4 +1,4 @@
-# Receives the MCP server's graph access events (ragnar.mcp.<repo>.<tool>). One pod without persistence:
+# Receives the MCP server's graph access events (ragnar.mcp.<repo>.<tool>) and the indexer's index events (ragnar.index.<repo>). One pod without persistence:
 # the events are a live feed, and a consumer that needs history stores them itself (or turns on JetStream).
 # No credentials: any pod in the cluster can subscribe and see paths and symbols of every repository.
 # Outside a test cluster, turn on NATS authentication or restrict it with a NetworkPolicy.

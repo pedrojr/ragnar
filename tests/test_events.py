@@ -182,3 +182,39 @@ def test_index_publisher_queues_in_watch_mode():
     pub.sink.put([("ragnar.index.a", b"{}")] * 3)
     assert pub.sink.queue.qsize() == 3
     pub.sink.close()
+
+
+def test_send_now_delivers_before_returning():
+    """With a live broker: a short command's index events are flushed before the process could exit."""
+    import asyncio
+    import os
+
+    url = os.environ.get("RAGNAR_TEST_NATS_URL")
+    if not url:
+        pytest.skip("RAGNAR_TEST_NATS_URL is not set")
+    import nats
+
+    from ragnar.events import index_message, link_message, send_now
+
+    prefix = f"indextest{os.getpid()}"
+
+    async def run() -> list[str]:
+        nc = await nats.connect(url)
+        got: list[str] = []
+
+        async def keep(m):
+            got.append(m.subject)
+
+        await nc.subscribe(prefix, cb=keep)
+        await nc.subscribe(f"{prefix}.>", cb=keep)
+        await nc.flush()
+        items = [index_message(prefix, "shop.web", "full", "0/1", {"commit_sha": "c"}, 1), link_message(prefix, "0/2")]
+        assert await asyncio.to_thread(send_now, Events(provider="nats", url=url), items)
+        for _ in range(40):
+            if len(got) == 2:
+                break
+            await asyncio.sleep(0.05)
+        await nc.close()
+        return got
+
+    assert sorted(asyncio.run(run())) == sorted([f"{prefix}.shop_web", prefix])

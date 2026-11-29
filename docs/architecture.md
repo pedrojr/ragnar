@@ -10,7 +10,7 @@
 | CLI | `src/ragnar/cli.py` | Every operation, for people and skills |
 | Indexer | `chunker.py`, `languages.py`, `delphi.py`, `indexer.py` | Turns a commit into chunks, symbols and vectors |
 | Code graph | `graph.py`, `xref.py` | Links routines to the names they use, in the repository and across repositories, form events to handlers, and SQL to tables |
-| Worker | `sync.py` | Follows branches and calls the indexer |
+| Worker | `sync.py`, `events.py` | Follows branches, calls the indexer, and publishes index events to NATS |
 | Retrieval | `search.py`, `llm.py` | The search pipeline, and the optional chat model and reranker |
 | MCP server | `mcp_server.py`, `acl.py`, `events.py` | Read-only access for agents, and graph access events to NATS |
 | Embedder | `embed_server.py`, `embedder.py` | Bundled CPU embedder, and the client for any endpoint |
@@ -56,6 +56,8 @@ Searching:
 
 **Model calls stay optional.** The default pipeline needs an embedder and nothing else, so cost stays predictable. Everything else is opt-in, and measured with `ragnar eval`.
 
+**Observers stay outside.** The MCP server and the indexer publish events and never wait for whoever listens. [kg](../kg/README.md), which draws the index and the live calls, is a separate Rust service with its own databases: it reads a replica and NATS, so it scales and fails apart from search.
+
 **Standard interfaces only.** MCP towards agents. `/v1/embeddings`, `/rerank` and `/chat/completions` towards models, plus the Anthropic Messages API for Claude. No part of the system depends on one vendor.
 
 ## Data model
@@ -84,5 +86,6 @@ src/ragnar/       Python package
 tests/            test suite
 docs/             documentation (docs/pt-BR/ has the translation)
 example/          reference infrastructure
+kg/               kg, the index drawn as a universe (Rust)
 benchmark/        public benchmark and its report
 ```
