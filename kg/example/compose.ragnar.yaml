@@ -1,0 +1,22 @@
+# Override of example/compose.yaml for the kg demo: the indexer follows the Online Boutique repositories that
+# kg/example/boutique.sh wrote, and the MCP server reads the demo's own acl.json. Paths are relative to example/,
+# the folder of the first Compose file. Host ports move up by 10000, so the demo runs next to a ragnar Compose
+# project or the Kubernetes example. Run through kg/example/up.sh.
+services:
+  db-primary:
+    ports: !override ["127.0.0.1:25432:5432"]
+  embedder:
+    ports: !override ["127.0.0.1:18001:8000"]
+  nats:
+    ports: !override ["127.0.0.1:24222:4222"]
+  indexer:
+    command: ["ragnar", "sync", "--config", "/etc/ragnar/repos.toml", "--watch", "--interval", "${RAGNAR_SYNC_INTERVAL:-20}"]
+    volumes:
+      - ../kg/example/work/repos.toml:/etc/ragnar/repos.toml:ro
+      - ../kg/example/work/repos:/src/boutique:ro
+    environment:
+      RAGNAR__INDEX__SECRET_ACTION: skip   # sample keys in the demo services must not stop the index
+  ragnar-mcp:
+    ports: !override ["127.0.0.1:18080:8080"]
+    volumes:
+      - ../kg/example/work/acl.json:/run/ragnar/acl.json:ro

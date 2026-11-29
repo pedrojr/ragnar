@@ -52,6 +52,8 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 - `ragnar remove <repo>` tira um repositório do índice, junto com as arestas dos outros repositórios para ele. `--dry-run` só conta.
 - Globs na ACL: `"repos": ["billing-*"]` libera todo repositório cujo nome casa, inclusive os indexados depois.
 - Eventos de acesso ao grafo (`[events]`, extra `events`): o servidor MCP publica no NATS onde cada chamada leu o índice, uma mensagem por repositório em `ragnar.mcp.<repo>.<tool>`, sem o texto da consulta. Os servidores NATS do exemplo não pedem credenciais: mantenha-os privados. A publicação nunca trava uma chamada; com o NATS fora do ar, as mensagens são descartadas e contadas em `ragnar_events_total`. O Compose e o Kubernetes do exemplo sobem um servidor NATS com os eventos ligados.
+- Eventos de índice: `ragnar index`, `sync`, `remove` e `link` publicam `ragnar.index.<repo>` (e `ragnar.index` depois de um link) no NATS quando o índice já está gravado, com o commit e a posição do WAL. Chave nova `events.index_subject_prefix`. Veja [Eventos de índice](docs/pt-BR/mcp.md#eventos-de-índice).
+- [kg](kg/README.pt-BR.md), um serviço Rust que desenha o índice como um universo do conhecimento, faz piscar os lugares que cada consulta ao MCP leu, mostra nomes de arquivos e pastas conforme o zoom e grava as consultas num banco próprio com estatísticas das áreas mais lidas. A demonstração indexa o Online Boutique, um repositório por microsserviço.
 
 ### Alterado
 

@@ -55,6 +55,31 @@ jobs:
         env:
           RAGNAR_TEST_ADMIN_DSN: postgresql://postgres:postgres@127.0.0.1:5432/postgres
 
+  kg:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kg
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+        env:
+          KG_TEST_DSN: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      - run: docker build -q -t kg:ci .
+
   secrets:
     runs-on: ubuntu-latest
     permissions:

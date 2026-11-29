@@ -1,0 +1,44 @@
+# kg settings. Every key can also come from the environment: KG__<SECTION>__<KEY>, such as KG__UI__HIT_TTL_SECONDS=15.
+# Secrets never go here: they come from the variables named by the *_env keys.
+
+[server]
+host = "127.0.0.1"                           # in a container, 0.0.0.0, with the port published on 127.0.0.1 only
+port = 8090
+allowed_hosts = ["127.0.0.1", "localhost"]   # Host headers accepted, without the port
+ui_token_env = "KG_UI_TOKEN"                 # set it to open kg to the network (a login cookie)
+web_dir = ""                                 # "web": serve the page from that folder, for development
+
+[ragnar]
+dsn_env = "KG_DSN_READ"                      # postgresql://ragnar_reader:...@db-replica:5432/ragnar
+mcp_url = "http://127.0.0.1:8080/mcp"
+mcp_token_env = "KG_MCP_TOKEN"               # token of the "kg" client in ragnar's acl.json
+mcp_client_name = "kg"                       # that client's name: its calls blink in another colour
+repos = ["*"]                                # globs that narrow what list_repos returns for the token
+wait_replica = true                          # false when KG_DSN_READ is the primary
+
+[events]
+nats_url = "nats://127.0.0.1:14222"
+user_env = "KG_NATS_USER"
+password_env = "KG_NATS_PASSWORD"
+token_env = "KG_NATS_TOKEN"
+mcp_subject = "ragnar.mcp.>"
+index_subject_prefix = "ragnar.index"
+max_hits_per_second = 200
+
+[build]
+poll_seconds = 60
+acl_poll_seconds = 600
+debounce_seconds = 5
+system_depth = 2
+db_path = "data/kg.db"
+
+[activity]
+db_path = "data/activity.db"
+retention_days = 30
+queue = 50000
+batch_ms = 250
+recent = 200
+
+[ui]
+hit_ttl_seconds = 10
+lang = "auto"                                # en, pt-BR or auto

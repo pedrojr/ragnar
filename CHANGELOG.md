@@ -52,6 +52,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `ragnar remove <repo>` takes a repository out of the index, and the other repositories' edges to it with it. `--dry-run` only counts.
 - ACL globs: `"repos": ["billing-*"]` allows every repository whose name matches, including ones indexed later.
 - Graph access events (`[events]`, extra `events`): the MCP server publishes to NATS where each tool call read the index, one message per repository on `ragnar.mcp.<repo>.<tool>`, without the query text. The NATS servers of the example take no credentials: keep them private. Publishing never blocks a call; when NATS is down, messages are dropped and counted in `ragnar_events_total`. The example Compose and Kubernetes run a NATS server with events on.
+- Index events: `ragnar index`, `sync`, `remove` and `link` publish `ragnar.index.<repo>` (and `ragnar.index` after a link) on NATS once the index is committed, with the commit and the WAL position. New key `events.index_subject_prefix`. See [Index events](docs/mcp.md#index-events).
+- [kg](kg/README.md), a Rust service that draws the index as a universe of knowledge, blinks the places each MCP call read, names files and folders as you zoom in, and records the calls in its own database with statistics of the most read areas. The demo indexes Online Boutique, one repository per microservice.
 
 ### Changed
 

@@ -16,7 +16,7 @@ In a [benchmark](benchmark/README.md) on 8 open source projects in Delphi, Java,
 - Any model: agents connect over MCP. Embeddings, reranking and chat use any compatible endpoint, local or hosted.
 - Measured: `ragnar eval` compares retrieval with a grep baseline on your own git history.
 - Many repositories, one index: every repository of the company shares the database, calls between them show up in the code graph, and each token reads only its own repositories.
-- Observable: the MCP server can publish where each tool call read the index to NATS, by repository and tool.
+- Observable: the MCP server can publish where each tool call read the index to NATS, by repository and tool, and [kg](kg/README.md) draws those calls live.
 
 ## How it works
 
@@ -69,6 +69,14 @@ The walkthrough, with what you should see at each step, is in [Getting started](
 
 The MCP server exposes `search_code`, `find_symbol`, `find_references`, `call_graph`, `trace_flow`, `find_table_usage`, `repo_map`, `file_outline`, `read_code` and `list_repos`. See [MCP server](docs/mcp.md).
 
+## See the index: kg
+
+[kg](kg/README.md) draws the index as a universe of knowledge: each repository is a galaxy, each folder a star system, each file a star. When an agent calls the MCP server, the files the answer came from blink, and names appear as you zoom in. kg runs beside the infrastructure as one Rust service, records every call in its own database and ranks the most read areas, the first candidates for a cache.
+
+![kg showing Online Boutique while three agents query the MCP server](kg/docs/kg.gif)
+
+`bash kg/example/up.sh` brings up a demo with [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo), one repository per microservice.
+
 ## Languages
 
 Python, JavaScript, TypeScript, Java, Kotlin, C#, Go, Rust, C, C++, PHP, Ruby, Swift, Scala, Bash, SQL and **Delphi**.
@@ -94,6 +102,7 @@ Every technique is a setting. The server's `server.toml` owns most of them, and 
 | [Evaluation](docs/evaluation.md) | How the measurements work |
 | [Architecture](docs/architecture.md) | Components and design decisions |
 | [Example infrastructure](example/README.md) | Compose and Kubernetes |
+| [kg](kg/README.md) | The index as a universe, live MCP calls and usage statistics |
 
 ## Status
 

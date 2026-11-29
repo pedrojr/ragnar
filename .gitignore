@@ -230,3 +230,6 @@ benchmark/work/
 
 # kg working notes and prototypes
 kg/.tmp/
+kg/target/
+kg/data/
+kg/example/work/

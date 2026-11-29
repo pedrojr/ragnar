@@ -16,7 +16,7 @@ Em um [benchmark](benchmark/README.pt-BR.md) com 8 projetos open source em Delph
 - Qualquer modelo: agentes conectam por MCP. Embeddings, reranking e chat usam qualquer endpoint compatível, local ou hospedado.
 - Medido: `ragnar eval` compara a recuperação com um baseline de grep no seu próprio histórico do git.
 - Muitos repositórios, um índice: todos os repositórios da empresa dividem o banco, as chamadas entre eles aparecem no grafo de código, e cada token lê só os seus repositórios.
-- Observável: o servidor MCP pode publicar no NATS onde cada chamada leu o índice, por repositório e ferramenta.
+- Observável: o servidor MCP pode publicar no NATS onde cada chamada leu o índice, por repositório e ferramenta, e o [kg](kg/README.pt-BR.md) desenha essas chamadas ao vivo.
 
 ## Como funciona
 
@@ -69,6 +69,14 @@ O passo a passo completo está em [Primeiros passos](docs/pt-BR/getting-started.
 
 O servidor MCP expõe `search_code`, `find_symbol`, `find_references`, `call_graph`, `trace_flow`, `find_table_usage`, `repo_map`, `file_outline`, `read_code` e `list_repos`. Veja [Servidor MCP](docs/pt-BR/mcp.md).
 
+## Veja o índice: kg
+
+O [kg](kg/README.pt-BR.md) desenha o índice como um universo do conhecimento: cada repositório é uma galáxia, cada pasta um sistema, cada arquivo uma estrela. Quando um agente chama o servidor MCP, os arquivos de onde veio a resposta piscam, e os nomes aparecem conforme o zoom aumenta. O kg roda ao lado da infraestrutura como um serviço Rust, grava cada consulta num banco próprio e ordena as áreas mais lidas, os primeiros candidatos a cache.
+
+![O kg mostrando o Online Boutique enquanto três agentes consultam o servidor MCP](kg/docs/kg.pt-BR.gif)
+
+`bash kg/example/up.sh` sobe uma demonstração com o [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo), um repositório por microsserviço.
+
 ## Linguagens
 
 Python, JavaScript, TypeScript, Java, Kotlin, C#, Go, Rust, C, C++, PHP, Ruby, Swift, Scala, Bash, SQL e **Delphi**.
@@ -94,6 +102,7 @@ Toda técnica é uma configuração. O `server.toml` do servidor é dono da maio
 | [Avaliação](docs/pt-BR/evaluation.md) | Como as medições funcionam |
 | [Arquitetura](docs/pt-BR/architecture.md) | Componentes e decisões de projeto |
 | [Infraestrutura de exemplo](example/README.pt-BR.md) | Compose e Kubernetes |
+| [kg](kg/README.pt-BR.md) | O índice como um universo, consultas ao MCP ao vivo e estatísticas de uso |
 
 ## Situação
 

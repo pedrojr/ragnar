@@ -21,7 +21,7 @@ LINK = re.compile(r"\]\((?!https?://|#|mailto:)([^)#\s]+)")
 
 
 def docs() -> list[Path]:
-    return [*ROOT.glob("*.md"), *ROOT.glob("docs/**/*.md"), *ROOT.glob("example/*.md")]
+    return [*ROOT.glob("*.md"), *ROOT.glob("docs/**/*.md"), *ROOT.glob("example/*.md"), *ROOT.glob("kg/*.md")]
 
 
 @pytest.mark.parametrize("name", PAIRED_ROOT_DOCS)
@@ -41,6 +41,7 @@ def test_docs_folder_pairs_match():
 def test_translations_keep_the_same_outline():
     pairs = [(ROOT / f"{n}.md", ROOT / f"{n}.pt-BR.md") for n in PAIRED_ROOT_DOCS]
     pairs.append((ROOT / "example" / "README.md", ROOT / "example" / "README.pt-BR.md"))
+    pairs.append((ROOT / "kg" / "README.md", ROOT / "kg" / "README.pt-BR.md"))
     pairs += [(p, ROOT / "docs" / "pt-BR" / p.name) for p in (ROOT / "docs").glob("*.md")]
     for en, pt in pairs:
         headings = [len(re.findall(r"^#{1,6} ", p.read_text(encoding="utf-8"), re.M)) for p in (en, pt)]

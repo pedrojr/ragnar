@@ -1,0 +1,30 @@
+# kg next to a running ragnar Compose project. It joins ragnar's network and reads the replica, NATS and the MCP
+# server by their service names; it scales and restarts on its own, and ragnar never waits for it.
+#   docker compose -f kg/compose.yaml --env-file example/.env up -d --build
+# KG_MCP_TOKEN is the token of the "kg" client in ragnar's acl.json (ragnar token --name kg --repos "*").
+name: kg
+
+services:
+  kg:
+    image: kg:0.1.0
+    build: .
+    environment:
+      KG_DSN_READ: "postgresql://ragnar_reader:${RAGNAR_READER_PASSWORD:?pass the ragnar .env with --env-file}@db-replica:5432/ragnar"
+      KG_MCP_TOKEN: ${KG_MCP_TOKEN:-}
+      KG_UI_TOKEN: ${KG_UI_TOKEN:-}
+      KG__RAGNAR__MCP_URL: http://ragnar-mcp:8080/mcp
+      KG__EVENTS__NATS_URL: nats://nats:4222
+      KG__SERVER__ALLOWED_HOSTS: '["127.0.0.1", "localhost"]'
+    ports: ["127.0.0.1:8090:8090"]   # the page; only this machine reaches it
+    volumes:
+      - kg-data:/data
+    restart: unless-stopped
+    networks: [ragnar]
+
+networks:
+  ragnar:
+    external: true
+    name: ${RAGNAR_NETWORK:-ragnar_default}
+
+volumes:
+  kg-data:
