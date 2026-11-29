@@ -397,11 +397,12 @@ class Pipeline:
     literal_ids: list[int] = field(default_factory=list)
     graph_ids: list[int] = field(default_factory=list)
     confidence: str = ""  # high | low | none, for the last search
+    degraded: bool = False  # the last search ran without vectors because the embedder was unavailable
 
     def _lists(self, conn: psycopg.Connection, text: str, base: dict) -> list[tuple[float, list[int]]]:
         cfg = self.settings.retrieval
         out: list[tuple[float, list[int]]] = []
-        if cfg.mode in ("hybrid", "vector"):
+        if cfg.mode in ("hybrid", "vector") and text in self._vectors:  # absent when the embedder is down
             rows = conn.execute(VECTOR_SQL, {**base, "emb": self._vectors[text]}).fetchall()
             out.append((cfg.vector_weight, [r[0] for r in rows]))
         if cfg.mode in ("hybrid", "lexical"):
@@ -503,8 +504,16 @@ class Pipeline:
             print(f"query expansion skipped: {exc}", file=sys.stderr, flush=True)
             self._extras = []
         t1 = time.perf_counter()
-        self._vectors = {text: to_pgvector(list(self.emb.embed_query(text))) for text in (query, *self._extras)} \
-            if s.retrieval.mode in ("hybrid", "vector") else {}
+        self.degraded = False
+        try:
+            self._vectors = {text: to_pgvector(list(self.emb.embed_query(text))) for text in (query, *self._extras)} \
+                if s.retrieval.mode in ("hybrid", "vector") else {}
+        except RagnarError as exc:
+            if s.retrieval.mode != "hybrid":  # vector mode has no other list to answer with
+                raise
+            # the word, symbol and literal lists still answer; the agent is told the search is degraded
+            print(f"vector search skipped: {exc}", file=sys.stderr, flush=True)
+            self._vectors, self.degraded = {}, True
         self.timing.update({"expand": t1 - t0, "embed": time.perf_counter() - t1})
         self._prepared = query
 

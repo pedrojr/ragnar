@@ -86,6 +86,18 @@ def test_full_incremental_and_unchanged(dsn, tmp_path):
         whole, _ = Pipeline(load_settings(environ={}), emb).search(conn, ["demo"], "NewButton label", k=5)
     assert [h["id"] for h in stepped] == [h["id"] for h in whole]
 
+    # an embedder that is down leaves the word lists: the search still answers, marked degraded
+    class Down:
+        dim = emb.dim
+
+        def embed_query(self, text):
+            raise RagnarError("embedder unavailable")
+
+    with psycopg.connect(dsn) as conn:
+        degraded = Pipeline(load_settings(environ={}), Down())
+        hits, _ = degraded.search(conn, ["demo"], "NewButton label", k=5)
+        assert degraded.degraded and hits[0]["path"] == "widget/button.go"
+
     with psycopg.connect(dsn) as conn:
         names = [s["symbol"] for s in find_symbol(conn, ["demo"], "new")]
         assert names == ["widget > NewLabel", "widget > NewButton"]  # same weight: shorter name first

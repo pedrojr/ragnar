@@ -143,6 +143,7 @@ Keep `/metrics` off public networks. It exposes counters, not code.
 | --- | --- |
 | `ragnar_search_total{tool}` | Tool calls served |
 | `ragnar_search_empty_total` | Searches with no result |
+| `ragnar_search_degraded_total` | Searches answered without vectors because the embedder was unavailable |
 | `ragnar_tool_errors_total{tool}` | Tool calls with an error |
 | `ragnar_auth_rejected_total` | Refused requests |
 | `ragnar_context_tokens_total` | Estimated tokens returned to agents |
@@ -150,6 +151,8 @@ Keep `/metrics` off public networks. It exposes counters, not code.
 | `ragnar_events_total{result}` | Graph access events `published` or `dropped` |
 
 Each tool call also writes a JSON audit line to standard output: client, tool, query, chunk ids, latency and tokens. The query text appears there, so treat these logs as sensitive.
+
+If the embedder does not answer, `search_code` in `hybrid` mode still runs the word, symbol and literal lists. The agent gets a note saying the search is degraded, the audit line gets `"degraded": true`, and `ragnar_search_degraded_total` counts it. In `vector` mode there is nothing else to search with, so the call fails.
 
 ## Graph access events
 

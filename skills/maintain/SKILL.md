@@ -42,6 +42,7 @@ description: Checks the health of a ragnarized project and its index, and fixes 
 | `warning: ... ignored embedding.url` (or another key) | The committed `.ragnar/config.toml` sets an endpoint, a key name or the secret scan, which only local files may set | Move those keys to `.rag/config.local.toml` |
 | `secret found` in the worker logs | A credential reached the branch. The index stays on the last good commit | Rotate the credential and remove it; the next pass resumes |
 | `embedder unavailable` | Embedder down or out of memory | Read its logs; lower `RAGNAR_EMBED_BATCH` |
+| `Vector search is unavailable` in search results | The MCP server cannot reach the embedder; searches use word lists only | Same as above; `ragnar_search_degraded_total` shows how often |
 | Worker logs `... is empty` | `token_env` names a variable that is not set | Set `RAGNAR_GIT_TOKEN` in `.env` and restart `indexer` |
 
 ## Periodic care

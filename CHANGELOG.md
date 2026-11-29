@@ -81,6 +81,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Breaking:** run inside a project, the CLI ignores `url`, `api_key_env` and `provider` in the committed `.ragnar/config.toml`, plus `index.secret_scan` and `index.secret_action`, and warns about them. A cloned repository could point embeddings at its own server with any key variable, or turn the secret scan off. Move those keys to `.rag/config.local.toml`; a file named by `RAGNAR_CONFIG` is still read in full.
 - The chunker version changed, so indexes rebuild in full on the next run. Unchanged chunks keep their vectors.
 - Version 0.2.0. The example images are tagged `0.2.0`.
+- When the embedder does not answer, `search_code` in `hybrid` mode searches with the word, symbol and literal lists and tells the agent the search is degraded, instead of failing. `ragnar_search_degraded_total` counts these searches.
 
 ### Fixed
 

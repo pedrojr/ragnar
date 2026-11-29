@@ -143,6 +143,7 @@ Mantenha `/metrics` fora de redes públicas. Ele expõe contadores, não código
 | --- | --- |
 | `ragnar_search_total{tool}` | Chamadas de ferramenta atendidas |
 | `ragnar_search_empty_total` | Buscas sem resultado |
+| `ragnar_search_degraded_total` | Buscas respondidas sem vetores porque o embedder estava indisponível |
 | `ragnar_tool_errors_total{tool}` | Chamadas de ferramenta com erro |
 | `ragnar_auth_rejected_total` | Requisições recusadas |
 | `ragnar_context_tokens_total` | Tokens estimados devolvidos aos agentes |
@@ -150,6 +151,8 @@ Mantenha `/metrics` fora de redes públicas. Ele expõe contadores, não código
 | `ragnar_events_total{result}` | Eventos de acesso ao grafo `published` (publicados) ou `dropped` (descartados) |
 
 Cada chamada também grava uma linha JSON de auditoria na saída padrão: cliente, ferramenta, consulta, ids de chunks, latência e tokens. O texto da consulta aparece ali, então trate esses logs como sensíveis.
+
+Se o embedder não responder, o `search_code` no modo `hybrid` ainda roda as listas de palavras, símbolos e literais. O agente recebe um aviso de que a busca está degradada, a linha de auditoria ganha `"degraded": true` e `ragnar_search_degraded_total` conta o caso. No modo `vector` não há outra forma de buscar, então a chamada falha.
 
 ## Eventos de acesso ao grafo
 

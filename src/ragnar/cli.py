@@ -200,7 +200,7 @@ def cmd_search(args) -> None:
     pipeline = Pipeline(settings, from_settings(settings), chat_from(settings), reranker_from(settings))
     with psycopg.connect(read_dsn()) as conn:
         hits, timing = pipeline.search(conn, [args.repo], args.query, args.k, args.path_prefix, args.kind)
-    print(render_hits(hits))
+    print(render_hits(hits, degraded=pipeline.degraded))
     print(", ".join(f"{phase} {seconds * 1000:.0f} ms" for phase, seconds in timing.items()), file=sys.stderr)
 
 

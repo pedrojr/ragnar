@@ -81,6 +81,7 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 - **Incompatível:** rodando dentro de um projeto, a CLI ignora `url`, `api_key_env` e `provider` no `.ragnar/config.toml` commitado, além de `index.secret_scan` e `index.secret_action`, e avisa sobre eles. Um repositório clonado podia apontar os embeddings para um servidor dele, com qualquer variável de chave, ou desligar a varredura de segredos. Mova essas chaves para o `.rag/config.local.toml`; um arquivo indicado por `RAGNAR_CONFIG` continua sendo lido por inteiro.
 - A versão do chunker mudou, então os índices são refeitos por inteiro na próxima execução. Chunks sem mudança mantêm os vetores.
 - Versão 0.2.0. As imagens do exemplo têm a tag `0.2.0`.
+- Quando o embedder não responde, o `search_code` no modo `hybrid` busca com as listas de palavras, símbolos e literais e avisa o agente de que a busca está degradada, em vez de falhar. `ragnar_search_degraded_total` conta essas buscas.
 
 ### Corrigido
 

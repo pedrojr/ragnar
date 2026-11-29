@@ -374,3 +374,32 @@ def test_low_confidence_is_rendered_as_a_hint():
              "content": "x"}]
     assert 'confidence="low"' in render_hits(hits, "low") and "Low confidence" in render_hits(hits, "low")
     assert "confidence" not in render_hits(hits, "high")
+
+
+def test_search_falls_back_to_the_word_lists_when_the_embedder_is_down():
+    from dataclasses import replace
+
+    from ragnar.config import load_settings
+    from ragnar.search import Pipeline
+
+    class Down:
+        dim = 8
+
+        def embed_query(self, text):
+            raise RagnarError("embedder unavailable at http://embed:8000/v1")
+
+    settings = load_settings(environ={})
+    pipeline = Pipeline(settings, Down())
+    pipeline.prepare("where is the order saved")
+    assert pipeline.degraded and pipeline._vectors == {}
+
+    vector_only = replace(settings, retrieval=replace(settings.retrieval, mode="vector"))
+    with pytest.raises(RagnarError):  # nothing else could answer
+        Pipeline(vector_only, Down()).prepare("where is the order saved")
+
+
+def test_degraded_search_is_rendered_as_a_hint():
+    hits = [{"id": 1, "repo": "r", "path": "a.go", "start_line": 1, "end_line": 2, "symbol": "A", "kind": "code",
+             "content": "x"}]
+    assert "Vector search is unavailable" in render_hits(hits, "high", degraded=True)
+    assert "Vector search is unavailable" not in render_hits(hits, "high")
