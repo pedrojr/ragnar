@@ -55,5 +55,5 @@ def test_invented_citations_flag_missing_files_and_lines_past_the_end():
 
 
 def test_paths_through_the_clone_resolve_but_wrong_folders_do_not():
-    answer = "D:/dev/ragnar/benchmark/repos/gin/tree.go:4, benchmark/repos/gin/gin.go:5, json.go:3, other/json.go:3"
+    answer = "C:/work/ragnar/benchmark/repos/gin/tree.go:4, benchmark/repos/gin/gin.go:5, json.go:3, other/json.go:3"
     assert agent.invented_citations(answer, ENTRY) == (4, ["other/json.go:3"])
