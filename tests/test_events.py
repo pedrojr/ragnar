@@ -113,3 +113,72 @@ def test_the_server_process_exits_and_sends_what_it_queued(tmp_path):
         return got
 
     assert asyncio.run(run()) == [f"{prefix}.demo.find_symbol"]
+
+
+def test_index_events_name_the_repository_and_the_state():
+    from datetime import UTC, datetime
+
+    from ragnar.events import index_message, index_subject, link_message
+
+    assert index_subject("ragnar.index", "acme.web") == "ragnar.index.acme_web"
+    assert index_subject("ragnar.index") == "ragnar.index"
+    state = {"commit_sha": "abc", "fingerprint": "f1", "indexed_at": datetime(2026, 11, 29, tzinfo=UTC)}
+    subj, body = index_message("ragnar.index", "shop", "incremental", "0/16B3748", state, 7, ts="t")
+    assert subj == "ragnar.index.shop"
+    assert json.loads(body) == {"schema": 1, "ts": "t", "repo": "shop", "commit_sha": "abc", "fingerprint": "f1",
+                                "indexed_at": "2026-11-29T00:00:00+00:00", "lsn": "0/16B3748",
+                                "mode": "incremental", "files": 7}
+    removed = json.loads(index_message("ragnar.index", "shop", "removed", "0/1")[1])
+    assert (removed["mode"], removed["commit_sha"], removed["files"]) == ("removed", None, 0)
+    assert json.loads(link_message("ragnar.index", "0/2", ts="t")[1]) == {"schema": 1, "ts": "t", "lsn": "0/2",
+                                                                          "mode": "link"}
+
+
+def test_index_subject_prefix_is_validated(tmp_path):
+    assert load_settings(tmp_path, environ={}).events.index_subject_prefix == "ragnar.index"
+    for value in ("ragnar.>", "a..b", " x"):
+        with pytest.raises(RagnarError):
+            load_settings(tmp_path, environ={"RAGNAR__EVENTS__INDEX_SUBJECT_PREFIX": value})
+
+
+def test_send_now_gives_up_quickly_and_never_raises(capsys):
+    from ragnar.events import send_now
+
+    assert send_now(Events(), [("s", b"x")]) is True  # events off: nothing to send
+    t0 = time.perf_counter()
+    assert send_now(Events(provider="nats", url="nats://127.0.0.1:1"), [("s", b"x")], timeout=1) is False
+    assert time.perf_counter() - t0 < 3
+    assert "index events not sent" in capsys.readouterr().err
+
+
+def test_index_publisher_off_does_not_touch_the_database():
+    from ragnar.events import IndexPublisher
+
+    pub = IndexPublisher(Events(), "postgresql://nobody@127.0.0.1:1/x")
+    pub.runs([("a", "full", 1)])
+    pub.link()  # would fail to connect if it tried
+
+
+def test_index_publisher_survives_a_database_that_dropped(capsys, monkeypatch):
+    import psycopg
+
+    from ragnar.events import IndexPublisher
+
+    def down(*_a, **_k):
+        raise psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(psycopg, "connect", down)
+    pub = IndexPublisher(Events(provider="nats", url="nats://127.0.0.1:1"), "postgresql://nobody@127.0.0.1:1/x")
+    pub.runs([("a", "full", 1)])
+    pub.link()
+    err = capsys.readouterr().err
+    assert "index events not built" in err and "link event not built" in err
+
+
+def test_index_publisher_queues_in_watch_mode():
+    from ragnar.events import IndexPublisher
+
+    pub = IndexPublisher(Events(provider="nats", url="nats://127.0.0.1:1", queue=5), "dsn", queued=True)
+    pub.sink.put([("ragnar.index.a", b"{}")] * 3)
+    assert pub.sink.queue.qsize() == 3
+    pub.sink.close()

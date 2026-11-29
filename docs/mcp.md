@@ -178,6 +178,26 @@ Publishing only observes. The call puts its messages on a queue of `events.queue
 
 The messages name files and symbols of every repository, whatever the ACL lets each token read, so a subscriber sees more than any one client. The NATS servers in `example/` take no credentials: keep them on a private network, or turn on NATS authentication and set `events.user_env` and `events.password_env` (or `events.token_env`).
 
+## Index events
+
+With the same `[events] provider = "nats"`, the indexer tells when the index changed, so a consumer such as [kg](../kg/README.md) redraws without polling. One message per repository that changed, on `<index_subject_prefix>.<repo>` (default `ragnar.index`):
+
+```json
+{"schema": 1, "ts": "2026-11-29T10:00:00-0300", "repo": "checkout", "commit_sha": "4f1c...", "fingerprint": "9a0e...",
+ "indexed_at": "2026-11-29T13:00:00+00:00", "lsn": "0/1A2B3C4", "mode": "incremental", "files": 12}
+```
+
+| Command | Sends |
+| --- | --- |
+| `ragnar index` | One message for the repository, after its cross-repository links. None when the commit was already indexed |
+| `ragnar sync` | One message per repository that changed, at the end of the pass, after `link_all` |
+| `ragnar remove` | `mode: "removed"`, with `commit_sha` and `fingerprint` empty |
+| `ragnar link` | One message on the bare prefix (`ragnar.index`): `{"schema", "ts", "lsn", "mode": "link"}` |
+
+`lsn` is the primary's WAL position after the last commit (`pg_current_wal_lsn()`). A reader of a replica waits until `pg_last_wal_replay_lsn()` reaches it, and then reads the new commit with its links.
+
+A message goes out only after the index is committed, and a broker that is down never fails a command. `ragnar sync --watch` queues the messages like the MCP server. The commands that exit right after (`index`, `remove`, `link` and a single `sync` pass, such as the Kubernetes CronJob) send them before exiting and wait at most two seconds; when that fails, they print a warning on stderr and exit as they would have. A consumer keeps a poller for what it misses.
+
 ## Bundled embedder
 
 `ragnar embedder` serves the embedding model on CPU, with no authentication. Keep it on a private network.

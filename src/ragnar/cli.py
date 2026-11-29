@@ -121,11 +121,20 @@ def cmd_migrate(args) -> None:
         print(f"index cleared, embedding dimension is now {resize_embeddings(write_dsn())}: index every repository again")
 
 
+def index_events(queued: bool = False, settings=None):
+    """The indexer's publisher of index events (events.provider = nats), or one that does nothing."""
+    from .events import IndexPublisher
+
+    settings = settings or load_settings()
+    return IndexPublisher(settings.events, write_dsn(), queued=queued)
+
+
 def cmd_link(args) -> None:
     from .xref import link_all
 
     for repo, edges in link_all(write_dsn(), only=args.repo).items():
         print(f"{repo}: {edges} cross-repository edges written")
+    index_events().link()
 
 
 def cmd_gc(args) -> None:
@@ -149,6 +158,7 @@ def cmd_remove(args) -> None:
           f"{counts['code_edge']} edges")
     if not args.dry_run:  # the others lose their edges to its names
         link_all(write_dsn())
+        index_events().runs([(args.repo, "removed", 0)])
 
 
 def cmd_index(args) -> None:
@@ -162,6 +172,8 @@ def cmd_index(args) -> None:
               scan=not args.no_secret_scan)
     print(f"{r.repo}: {r.mode} at {r.commit_sha[:12]}: {r.files} files, {r.chunks} chunks written, "
           f"{r.deleted_chunks} removed, {r.reused_vectors} vectors reused, {r.seconds}s")
+    if r.mode != "unchanged":
+        index_events(settings=settings).runs([(r.repo, r.mode, r.files)])
     if r.skipped:
         print("left out: " + ", ".join(f"{n} {reason}" for reason, n in sorted(r.skipped.items())))
 
@@ -182,9 +194,9 @@ def cmd_sync(args) -> None:
         print(f"no repository to sync in {args.config}", file=sys.stderr)
     emb = from_settings(settings)
     if args.watch:
-        watch(selected, write_dsn(), emb, settings, args.interval)
+        watch(selected, write_dsn(), emb, settings, args.interval, events=index_events(True, settings))
         return
-    _, errors = sync_once(repos, write_dsn(), emb, settings)
+    _, errors = sync_once(repos, write_dsn(), emb, settings, events=index_events(settings=settings))
     sys.exit(1 if errors else 0)
 
 

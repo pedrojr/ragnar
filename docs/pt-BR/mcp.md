@@ -178,6 +178,26 @@ A publicação só observa. A chamada põe as mensagens numa fila de `events.que
 
 As mensagens citam arquivos e símbolos de todos os repositórios, independentemente do que a ACL deixa cada token ler, então quem assina vê mais do que qualquer cliente. Os servidores NATS do `example/` não pedem credenciais: deixe-os numa rede privada, ou ligue a autenticação do NATS e defina `events.user_env` e `events.password_env` (ou `events.token_env`).
 
+## Eventos de índice
+
+Com o mesmo `[events] provider = "nats"`, o indexador avisa quando o índice mudou, para que um consumidor como o [kg](../../kg/README.pt-BR.md) redesenhe sem consultar o banco de tempos em tempos. Sai uma mensagem por repositório que mudou, em `<index_subject_prefix>.<repo>` (padrão `ragnar.index`):
+
+```json
+{"schema": 1, "ts": "2026-11-29T10:00:00-0300", "repo": "checkout", "commit_sha": "4f1c...", "fingerprint": "9a0e...",
+ "indexed_at": "2026-11-29T13:00:00+00:00", "lsn": "0/1A2B3C4", "mode": "incremental", "files": 12}
+```
+
+| Comando | Envia |
+| --- | --- |
+| `ragnar index` | Uma mensagem do repositório, depois das ligações entre repositórios. Nenhuma quando o commit já estava indexado |
+| `ragnar sync` | Uma mensagem por repositório que mudou, no fim da passada, depois do `link_all` |
+| `ragnar remove` | `mode: "removed"`, com `commit_sha` e `fingerprint` vazios |
+| `ragnar link` | Uma mensagem no prefixo puro (`ragnar.index`): `{"schema", "ts", "lsn", "mode": "link"}` |
+
+`lsn` é a posição do WAL do primário depois do último commit (`pg_current_wal_lsn()`). Quem lê de uma réplica espera `pg_last_wal_replay_lsn()` chegar nele e então lê o commit novo com as ligações.
+
+A mensagem só sai depois de o índice estar gravado, e um broker fora do ar nunca faz um comando falhar. O `ragnar sync --watch` põe as mensagens numa fila, como o servidor MCP. Os comandos que terminam logo depois (`index`, `remove`, `link` e uma passada única de `sync`, como a do CronJob do Kubernetes) enviam antes de sair e esperam no máximo dois segundos; se falhar, avisam no stderr e saem como sairiam. O consumidor mantém uma consulta periódica para o que perder.
+
 ## Embedder incluído
 
 O `ragnar embedder` serve o modelo de embedding em CPU, sem autenticação. Mantenha-o numa rede privada.

@@ -85,8 +85,11 @@ def git_auth_env(source: RepoSource) -> dict[str, str] | None:
 
 
 def sync_once(repos: list[RepoSource], dsn: str, emb: Embedder | FakeEmbedder, settings: Settings,
-              indexer=index, linker=link_all) -> tuple[list[Result], list[str]]:
-    """One pass over every repository. One failure does not stop the others."""
+              indexer=index, linker=link_all, events=None) -> tuple[list[Result], list[str]]:
+    """One pass over every repository. One failure does not stop the others.
+
+    events: an IndexPublisher. Each changed repository's event goes out at the end of the pass, after the
+    cross-repository links, so a consumer that rebuilds on it finds the links already written."""
     results, errors = [], []
     for source in repos:
         try:
@@ -108,13 +111,16 @@ def sync_once(repos: list[RepoSource], dsn: str, emb: Embedder | FakeEmbedder, s
             print(f"error: {source.name}: unexpected error", file=sys.stderr, flush=True)
             traceback.print_exc()
     # once per pass, not after each repository: the cross-repository edges of every repository at once
-    if any(r.mode != "unchanged" for r in results):
+    changed = [(r.repo, r.mode, r.files) for r in results if r.mode != "unchanged"]
+    if changed:
         linker(dsn)
+        if events is not None:
+            events.runs(changed)
     return results, errors
 
 
 def watch(repos: list[RepoSource] | Callable[[], list[RepoSource]], dsn: str, emb: Embedder | FakeEmbedder,
-          settings: Settings, interval: float, stop: threading.Event | None = None) -> None:
+          settings: Settings, interval: float, stop: threading.Event | None = None, events=None) -> None:
     """Polls until stopped. The index keeps serving the last good commit when a pass fails.
 
     `repos` may be a function that reads repos.toml: it runs before each pass, so a repository added
@@ -130,5 +136,5 @@ def watch(repos: list[RepoSource] | Callable[[], list[RepoSource]], dsn: str, em
                 current = repos()
             except RagnarError as exc:
                 print(f"error: {exc}; keeping the previous repository list", file=sys.stderr, flush=True)
-        sync_once(current, dsn, emb, settings)
+        sync_once(current, dsn, emb, settings, events=events)
         stop.wait(interval)

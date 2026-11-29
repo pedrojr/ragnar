@@ -106,8 +106,9 @@ services:
       embedder: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
 
-  # Receives the MCP server's graph access events. Watch them: docker compose run --rm nats-box nats sub "ragnar.mcp.>"
-  # The MCP does not wait for it: with NATS down, events are dropped and counted, and tool calls go on.
+  # Receives the MCP server's graph access events and the indexer's index events.
+  # Watch them: docker compose run --rm nats-box nats sub "ragnar.>"
+  # Neither waits for it: with NATS down, events are dropped and counted, and tool calls and indexing go on.
   nats:
     image: nats:2.11.8-alpine
     command: ["--http_port", "8222"]
@@ -134,6 +135,9 @@ services:
       RAGNAR_CONFIG: /etc/ragnar/server.toml
       RAGNAR_GIT_TOKEN: ${RAGNAR_GIT_TOKEN:-}
       RAGNAR_LLM_API_KEY: ${RAGNAR_LLM_API_KEY:-}   # hosted chat model: summaries, contextual retrieval
+      # index events on ragnar.index.<repo> after each pass, so kg redraws without polling; none turns them off
+      RAGNAR__EVENTS__PROVIDER: ${RAGNAR_EVENTS_PROVIDER:-nats}
+      RAGNAR__EVENTS__URL: nats://nats:4222
       HOME: /cache
     extra_hosts:
       - "host.docker.internal:host-gateway"   # reaches an Ollama running on the host, on Linux too

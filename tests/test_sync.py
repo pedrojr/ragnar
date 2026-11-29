@@ -8,7 +8,7 @@ import threading
 import psycopg
 import pytest
 
-from ragnar.config import RagnarError, load_settings
+from ragnar.config import RagnarError, Settings, load_settings
 from ragnar.embedder import FakeEmbedder
 from ragnar.indexer import Result
 from ragnar.sync import RepoSource, git_auth_env, load_repos, sync_once, watch
@@ -132,7 +132,7 @@ def test_watch_rereads_the_repository_list_on_each_pass(tmp_path, monkeypatch):
             raise RagnarError("invalid TOML")
         return lists.pop(0)
 
-    def fake_sync(repos, *_):
+    def fake_sync(repos, *_, **__):
         seen.append([r.name for r in repos])
         if len(seen) == 3:
             stop.set()
@@ -151,7 +151,7 @@ def test_sync_repo_option_applies_to_every_pass(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("RAGNAR_DSN_WRITE", "dsn")
     seen = []
-    monkeypatch.setattr("ragnar.sync.watch", lambda repos, *_: seen.append([r.name for r in repos()]))
+    monkeypatch.setattr("ragnar.sync.watch", lambda repos, *_, **__: seen.append([r.name for r in repos()]))
     main(["sync", "--config", str(path), "--repo", "b", "--watch"])
     assert seen == [["b"]]
     with pytest.raises(SystemExit) as exc:
@@ -163,3 +163,26 @@ def test_watch_stops_on_request(tmp_path):
     stop = threading.Event()
     stop.set()
     watch([], "dsn", FakeEmbedder(8), load_settings(tmp_path, environ={}), 60, stop)
+
+
+def test_sync_publishes_index_events_after_the_links(tmp_path):
+    from ragnar.indexer import Result
+
+    order = []
+
+    class Events:
+        def runs(self, runs):
+            order.append(("events", runs))
+
+    def indexer(url, name, *_a, **_k):
+        mode = "unchanged" if name == "same" else "full"
+        return Result(name, mode, "c" * 40, 3, 4, 0, 0.1)
+
+    repos = [RepoSource("same", "u"), RepoSource("new", "u")]
+    sync_once(repos, "dsn", None, Settings(), indexer=indexer, linker=lambda dsn: order.append(("link", dsn)),
+              events=Events())
+    assert order == [("link", "dsn"), ("events", [("new", "full", 3)])]
+    order.clear()
+    sync_once([RepoSource("same", "u")], "dsn", None, Settings(), indexer=indexer, linker=lambda d: order.append(d),
+              events=Events())
+    assert order == []  # nothing changed: no links, no events

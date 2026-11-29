@@ -220,13 +220,14 @@ Qualquer endpoint no formato de `/rerank` usado por Jina, Cohere e TEI funciona.
 
 ## `[events]`
 
-Eventos de acesso ao grafo do servidor MCP: veja [Servidor MCP](mcp.md#eventos-de-acesso-ao-grafo). Só do servidor: um arquivo de projeto commitado não define nenhuma destas chaves. Precisa do extra `events` (`nats-py`), que as imagens do exemplo já trazem.
+Eventos de acesso ao grafo do servidor MCP e eventos de índice do indexador: veja [Servidor MCP](mcp.md#eventos-de-acesso-ao-grafo) e [Eventos de índice](mcp.md#eventos-de-índice). Só do servidor: um arquivo de projeto commitado não define nenhuma destas chaves. Precisa do extra `events` (`nats-py`), que as imagens do exemplo já trazem.
 
 | Chave | Padrão | Significado |
 | --- | --- | --- |
 | `provider` | `"none"` | `none` ou `nats` |
 | `url` | `"nats://127.0.0.1:4222"` | Servidor NATS |
 | `subject_prefix` | `"ragnar.mcp"` | As mensagens vão para `<prefixo>.<repo>.<tool>` |
+| `index_subject_prefix` | `"ragnar.index"` | Os eventos de índice vão para `<prefixo>.<repo>`, e o de uma execução de link para `<prefixo>` |
 | `user_env` | `"RAGNAR_NATS_USER"` | Variável com o usuário, lida quando definida |
 | `password_env` | `"RAGNAR_NATS_PASSWORD"` | Variável com a senha, lida quando definida |
 | `token_env` | `"RAGNAR_NATS_TOKEN"` | Variável com o token, lida quando definida |

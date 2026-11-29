@@ -179,10 +179,12 @@ class Llm:
 
 @dataclass(frozen=True)
 class Events:
-    """Graph access events of the MCP server (ragnar.events). Server side only."""
+    """Graph access events of the MCP server and index events of the indexer (ragnar.events). Never the
+    repository's: a committed .ragnar/config.toml cannot set them."""
     provider: str = "none"  # none | nats
     url: str = "nats://127.0.0.1:4222"
     subject_prefix: str = "ragnar.mcp"  # subject: <prefix>.<repo>.<tool>
+    index_subject_prefix: str = "ragnar.index"  # indexer: <prefix>.<repo> per repository; <prefix> after a link
     user_env: str = "RAGNAR_NATS_USER"  # credentials, read from the environment when set
     password_env: str = "RAGNAR_NATS_PASSWORD"
     token_env: str = "RAGNAR_NATS_TOKEN"
@@ -320,6 +322,9 @@ def _validate(s: Settings) -> None:
         raise RagnarError(f"{small[0]} must be 1 or more")
     if s.events.queue < 1 or s.events.max_nodes < 1:
         raise RagnarError("events.queue and events.max_nodes must be 1 or more")
+    if not SUBJECT.fullmatch(s.events.index_subject_prefix):
+        raise RagnarError("events.index_subject_prefix must be NATS subject tokens joined by dots, such as "
+                          "ragnar.index, without spaces, wildcards or empty tokens")
     if not SUBJECT.fullmatch(s.events.subject_prefix):
         raise RagnarError("events.subject_prefix must be NATS subject tokens joined by dots, such as ragnar.mcp, "
                           "without spaces, wildcards or empty tokens")

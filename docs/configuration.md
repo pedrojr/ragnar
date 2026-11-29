@@ -220,13 +220,14 @@ Any endpoint with the `/rerank` request shape used by Jina, Cohere and TEI works
 
 ## `[events]`
 
-Graph access events of the MCP server: see [MCP server](mcp.md#graph-access-events). Server side only: a committed project file cannot set any of these keys. Needs the `events` extra (`nats-py`), which the example images include.
+Graph access events of the MCP server and index events of the indexer: see [MCP server](mcp.md#graph-access-events) and [Index events](mcp.md#index-events). Server side only: a committed project file cannot set any of these keys. Needs the `events` extra (`nats-py`), which the example images include.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `provider` | `"none"` | `none` or `nats` |
 | `url` | `"nats://127.0.0.1:4222"` | NATS server |
 | `subject_prefix` | `"ragnar.mcp"` | Messages go to `<prefix>.<repo>.<tool>` |
+| `index_subject_prefix` | `"ragnar.index"` | Index events go to `<prefix>.<repo>`, and a link run's to `<prefix>` |
 | `user_env` | `"RAGNAR_NATS_USER"` | Variable with the user, read when set |
 | `password_env` | `"RAGNAR_NATS_PASSWORD"` | Variable with the password, read when set |
 | `token_env` | `"RAGNAR_NATS_TOKEN"` | Variable with the token, read when set |

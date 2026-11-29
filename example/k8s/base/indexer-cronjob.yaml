@@ -43,6 +43,9 @@ spec:
                   valueFrom: { secretKeyRef: { name: ragnar-git, key: RAGNAR_GIT_TOKEN, optional: true } }
                 - { name: RAGNAR_CONFIG, value: /etc/ragnar/server.toml }
                 - { name: HOME, value: /cache }
+                # index events on ragnar.index.<repo> at the end of the pass; "none" turns them off
+                - { name: RAGNAR__EVENTS__PROVIDER, value: nats }
+                - { name: RAGNAR__EVENTS__URL, value: "nats://ragnar-nats:4222" }
               envFrom:
                 - configMapRef: { name: ragnar-embed }
                 - secretRef: { name: ragnar-model-keys, optional: true }   # hosted chat model or embedder
