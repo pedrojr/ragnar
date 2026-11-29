@@ -191,6 +191,10 @@ class NatsSink:
         if self.connected.is_set():
             self.thread.join(timeout=timeout)
 
+    async def _on_error(self, exc: Exception) -> None:
+        # nats-py prints a traceback per failed reconnection by default: one line is enough, it keeps retrying
+        print(f"events: {self.cfg.url}: {type(exc).__name__} {exc}".rstrip(), file=sys.stderr, flush=True)
+
     async def _main(self) -> None:
         import nats  # the events extra; imported here so the server starts without it when events are off
 
@@ -202,7 +206,8 @@ class NatsSink:
                     return
                 try:
                     nc = await nats.connect(servers=[self.cfg.url], connect_timeout=5, max_reconnect_attempts=-1,
-                                            reconnect_time_wait=2, name=self.name, **self.auth)
+                                            reconnect_time_wait=2, name=self.name, error_cb=self._on_error,
+                                            **self.auth)
                     self.connected.set()
                     warned = False
                 except Exception as exc:  # noqa: BLE001 - any failure means: try again later
