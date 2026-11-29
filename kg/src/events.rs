@@ -4,7 +4,6 @@
 //! outside the kg token's ACL are dropped, so a browser never learns about them.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use futures::StreamExt;
@@ -95,10 +94,7 @@ pub fn handle_mcp(app: &App, throttle: &mut Throttle, payload: &[u8]) {
     if !app.is_visible(&e.repo) {
         return App::inc(&app.metrics.mcp_events_hidden);
     }
-    if !throttle.allow() {
-        return App::inc(&app.metrics.mcp_events_throttled);
-    }
-    App::inc(&app.metrics.mcp_events);
+    // every message is recorded; the throttle only spares the browsers
     let item = browser_payload(&e, &app.cfg.ragnar.mcp_client_name);
     app.recorder.record(Call {
         ts: item["ts"].as_i64().unwrap_or_else(now_ms),
@@ -109,6 +105,10 @@ pub fn handle_mcp(app: &App, throttle: &mut Throttle, payload: &[u8]) {
         truncated: e.truncated,
         nodes: e.nodes.iter().map(|n| Touch { path: n.path.clone(), symbol: n.symbol.clone(), step: n.step.clone() }).collect(),
     });
+    if !throttle.allow() {
+        return App::inc(&app.metrics.mcp_events_throttled);
+    }
+    App::inc(&app.metrics.mcp_events);
     app.send("mcp", &item);
     app.remember(item);
 }
@@ -198,7 +198,6 @@ pub async fn run(app: Arc<App>) {
             }
         }
         app.set_status(|s| s.nats = false);
-        let _ = app.metrics.mcp_events.load(Ordering::Relaxed);
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
 }

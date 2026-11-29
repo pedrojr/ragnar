@@ -35,6 +35,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS node_fts USING fts5(name, path, scope, tokeni
 
 pub struct Store {
     conn: Mutex<Connection>,
+    /// The API reads on its own connection: in WAL mode it keeps reading the previous version while the
+    /// builder swaps a galaxy, instead of waiting for the write lock.
+    read: Mutex<Connection>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -91,20 +94,34 @@ impl Store {
         {
             std::fs::create_dir_all(dir)?;
         }
-        let conn = Connection::open(path)?;
-        Self::init(conn)
+        let s = Self::init(Connection::open(path)?, Connection::open(path)?)?;
+        Ok(s)
     }
 
+    /// An in-memory database shared by both connections, for tests.
     pub fn memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        use rusqlite::OpenFlags;
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let uri = format!(
+            "file:kgmem{}_{}?mode=memory&cache=shared",
+            std::process::id(),
+            N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_URI;
+        Self::init(Connection::open_with_flags(&uri, flags)?, Connection::open_with_flags(&uri, flags)?)
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    fn init(conn: Connection, read: Connection) -> Result<Self> {
+        read.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch(SCHEMA)?;
-        Ok(Self { conn: Mutex::new(conn) })
+        Ok(Self { conn: Mutex::new(conn), read: Mutex::new(read) })
+    }
+
+    fn reader(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.read.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
@@ -112,7 +129,7 @@ impl Store {
     }
 
     pub fn states(&self) -> Result<Vec<State>> {
-        let c = self.lock();
+        let c = self.reader();
         let mut st = c.prepare("SELECT repo, commit_sha, fingerprint, indexed_at FROM galaxy ORDER BY repo")?;
         let rows = st
             .query_map([], |r| {
@@ -123,7 +140,7 @@ impl Store {
     }
 
     pub fn galaxies(&self) -> Result<Vec<GalaxyRow>> {
-        let c = self.lock();
+        let c = self.reader();
         let mut st = c.prepare(
             "SELECT repo, commit_sha, indexed_at, built_at, version, files, symbols, tables, etag FROM galaxy ORDER BY repo",
         )?;
@@ -147,12 +164,12 @@ impl Store {
 
     /// The gzipped JSON of one galaxy and its ETag.
     pub fn galaxy_blob(&self, repo: &str) -> Result<Option<(String, Vec<u8>)>> {
-        let c = self.lock();
+        let c = self.reader();
         Ok(c.query_row("SELECT etag, bytes FROM galaxy WHERE repo = ?1", [repo], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
     }
 
     pub fn blob(&self, name: &str) -> Result<Option<(String, Vec<u8>)>> {
-        let c = self.lock();
+        let c = self.reader();
         Ok(c.query_row("SELECT etag, bytes FROM blob WHERE name = ?1", [name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
     }
 
@@ -168,7 +185,7 @@ impl Store {
     }
 
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
-        let c = self.lock();
+        let c = self.reader();
         Ok(c.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0)).optional()?)
     }
 
@@ -261,7 +278,7 @@ impl Store {
             return Ok(vec![]);
         }
         let limit = limit.clamp(1, 200);
-        let c = self.lock();
+        let c = self.reader();
         let mut out: Vec<Hit> = Vec::new();
         let mut seen = std::collections::HashSet::new();
         let row = |r: &rusqlite::Row| -> rusqlite::Result<(i64, Hit)> {
@@ -274,11 +291,16 @@ impl Store {
         let words: Vec<&str> = q.split_whitespace().filter(|w| w.chars().count() >= 3).collect();
         if words.len() == 1 {
             let p = words[0].to_lowercase();
-            let mut st = c.prepare(
+            // the repository and kind filters go into the query, so hidden rows never take the place of visible ones
+            let inr = (0..repos.len()).map(|i| format!("?{}", i + 4)).collect::<Vec<_>>().join(", ");
+            let mut st = c.prepare(&format!(
                 "SELECT id, repo, kind, name, path, symbol, line FROM node
-                  WHERE lname >= ?1 AND lname < ?1 || char(1114111) ORDER BY lname = ?1 DESC, length(lname), lname LIMIT ?2",
-            )?;
-            for r in st.query_map(params![p, (limit * 4) as i64], row)? {
+                  WHERE lname >= ?1 AND lname < ?1 || char(1114111) AND (?3 IS NULL OR kind = ?3) AND repo IN ({inr})
+                  ORDER BY lname = ?1 DESC, length(lname), lname LIMIT ?2"
+            ))?;
+            let mut args: Vec<rusqlite::types::Value> = vec![p.into(), (limit as i64).into(), kind.map(String::from).into()];
+            args.extend(repos.iter().map(|r| rusqlite::types::Value::from(r.clone())));
+            for r in st.query_map(rusqlite::params_from_iter(args.iter()), row)? {
                 let (id, h) = r?;
                 if allowed(&h) && seen.insert(id) {
                     out.push(h);
@@ -290,17 +312,29 @@ impl Store {
         }
         let mut expr = terms.iter().map(|t| format!("{{name path}} : {t}")).collect::<Vec<_>>().join(" AND ");
         let scopes: Vec<String> = repos.iter().map(|r| format!("scope : \"|{}|\"", r.replace('"', "\"\""))).collect();
-        if scopes.len() <= 20 {
+        // up to 20 repositories the filter goes inside MATCH, so FTS5 intersects the lists before reading rows;
+        // past that, the join filters by repository while it reads, until it has enough
+        let inr = (0..repos.len()).map(|i| format!("?{}", i + 3)).collect::<Vec<_>>().join(", ");
+        let sql = if scopes.len() <= 20 {
             expr = format!("{expr} AND ({})", scopes.join(" OR "));
-        }
+            "SELECT n.id, n.repo, n.kind, n.name, n.path, n.symbol, n.line FROM
+               (SELECT rowid FROM node_fts WHERE node_fts MATCH ?1 LIMIT ?2) f JOIN node n ON n.id = f.rowid"
+                .to_string()
+        } else {
+            format!(
+                "SELECT n.id, n.repo, n.kind, n.name, n.path, n.symbol, n.line FROM node_fts f JOIN node n ON n.id = f.rowid
+                  WHERE node_fts MATCH ?1 AND n.repo IN ({inr}) LIMIT ?2"
+            )
+        };
         if let Some(k) = kind {
             expr = format!("{expr} AND scope : \"|{}|\"", k.replace('"', "\"\""));
         }
-        let mut st = c.prepare(
-            "SELECT n.id, n.repo, n.kind, n.name, n.path, n.symbol, n.line FROM
-               (SELECT rowid FROM node_fts WHERE node_fts MATCH ?1 LIMIT ?2) f JOIN node n ON n.id = f.rowid",
-        )?;
-        for r in st.query_map(params![expr, (limit * 2) as i64], row)? {
+        let mut args: Vec<rusqlite::types::Value> = vec![expr.into(), ((limit * 2) as i64).into()];
+        if scopes.len() > 20 {
+            args.extend(repos.iter().map(|r| rusqlite::types::Value::from(r.clone())));
+        }
+        let mut st = c.prepare(&sql)?;
+        for r in st.query_map(rusqlite::params_from_iter(args.iter()), row)? {
             let (id, h) = r?;
             if allowed(&h) && seen.insert(id) {
                 out.push(h);
@@ -408,5 +442,42 @@ mod tests {
         s.set_meta("xref", "3:4").unwrap();
         assert_eq!(s.meta("xref").unwrap().as_deref(), Some("3:4"));
         assert!(s.meta("none").unwrap().is_none());
+    }
+}
+
+#[cfg(test)]
+mod crowd {
+    use super::*;
+    use crate::model::{GalaxyFile, State};
+
+    fn many(repo: &str, n: usize) -> Galaxy {
+        Galaxy {
+            state: State { repo: repo.into(), commit_sha: "c".into(), fingerprint: "f".into(), indexed_at: "t".into() },
+            systems: vec!["src".into()],
+            files: (0..n)
+                .map(|i| GalaxyFile {
+                    path: format!("src/handler{i:03}.go"),
+                    sys: 0,
+                    lang: "go".into(),
+                    chunks: 1,
+                    dim: false,
+                    summary: None,
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn hidden_repositories_never_crowd_out_visible_matches() {
+        let s = Store::memory().unwrap();
+        s.put_galaxy(&many("aaa-hidden", 300)).unwrap();
+        s.put_galaxy(&many("zzz-shown", 3)).unwrap();
+        let shown = vec!["zzz-shown".to_string()];
+        assert_eq!(s.search("handler", &shown, None, 10).unwrap().len(), 3, "prefix stage");
+        assert_eq!(s.search("andler", &shown, None, 10).unwrap().len(), 3, "trigram stage");
+        let mut lots: Vec<String> = (0..25).map(|i| format!("other{i}")).collect();
+        lots.push("zzz-shown".into());
+        assert_eq!(s.search("andler", &lots, Some("star"), 10).unwrap().len(), 3, "more than 20 repositories");
     }
 }

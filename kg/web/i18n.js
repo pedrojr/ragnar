@@ -48,6 +48,7 @@ window.KG_TEXT = {
     loginTitle: "This kg asks for a token", loginGo: "Open", loginBad: "Wrong token.",
     rebuilt: "{repo}: rebuilt at {commit}.", removedG: "{repo} left the index.", noGl: "This browser has no WebGL2.",
     descNone: "", nSymbols: "{n} symbols", topSymbols: "{list}",
+    tooMany: "{n} repositories: only the first {max} are drawn. Narrow ragnar.repos in kg.toml.",
   },
   "pt-BR": {
     title: "kg · universo do conhecimento", sub: "o índice do ragnar como um universo",
@@ -96,5 +97,6 @@ window.KG_TEXT = {
     loginTitle: "Este kg pede um token", loginGo: "Abrir", loginBad: "Token errado.",
     rebuilt: "{repo}: reconstruído no commit {commit}.", removedG: "{repo} saiu do índice.", noGl: "Este navegador não tem WebGL2.",
     descNone: "", nSymbols: "{n} símbolos", topSymbols: "{list}",
+    tooMany: "{n} repositórios: só os {max} primeiros são desenhados. Restrinja ragnar.repos no kg.toml.",
   },
 };

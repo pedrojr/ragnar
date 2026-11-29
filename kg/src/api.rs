@@ -159,6 +159,7 @@ async fn login(State(c): State<Ctx>, headers: HeaderMap, body: axum::body::Bytes
     let Ok(l) = serde_json::from_slice::<Login>(&body) else { return StatusCode::BAD_REQUEST.into_response() };
     let got = token_hash(&l.token);
     if !same(&got, want) {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await; // slows down guessing
         return (StatusCode::UNAUTHORIZED, Json(json!({"error": "wrong token"}))).into_response();
     }
     let cookie = format!("{COOKIE}={got}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000");
@@ -310,8 +311,18 @@ async fn ask(State(c): State<Ctx>, headers: HeaderMap, body: axum::body::Bytes) 
         Ok(text) => {
             c.app.set_status(|s| s.mcp = true);
             // the token may reach more than ragnar.repos lets kg show: drop the rest
-            let found: Vec<_> = mcp::parse(&q.tool, &text).into_iter().filter(|f| c.app.is_visible(&f.repo)).collect();
-            let empty = found.is_empty().then(|| text.lines().next().unwrap_or("").to_string());
+            let all = mcp::parse(&q.tool, &text);
+            let parsed = all.len();
+            let found: Vec<_> = all.into_iter().filter(|f| c.app.is_visible(&f.repo)).collect();
+            // the server's own message ("No symbol matches ...") only when it found nothing at all: a first line
+            // of results may name a repository kg does not show
+            let empty = found.is_empty().then(|| {
+                if parsed == 0 {
+                    text.lines().next().unwrap_or("").to_string()
+                } else {
+                    "no results in the repositories kg shows".into()
+                }
+            });
             Json(json!({"tool": q.tool, "results": found, "empty": empty, "ms": t0.elapsed().as_millis() as u64})).into_response()
         }
         Err(e) => {
@@ -475,5 +486,115 @@ mod tests {
         assert_eq!(cookie_value(&h).as_deref(), Some("abc"));
         assert_ne!(token_hash("x"), token_hash("y"));
         assert!(same("abc", "abc") && !same("abc", "abd") && !same("abc", "ab"));
+    }
+}
+
+#[cfg(test)]
+mod routes {
+    use super::*;
+    use axum::http::Request as HttpRequest;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    fn app(dir: &std::path::Path, ui_token: Option<&str>) -> (Router, Arc<App>) {
+        let mut cfg = crate::config::Config::default();
+        cfg.build.db_path = dir.join("kg.db").to_string_lossy().into();
+        cfg.activity.db_path = dir.join("a.db").to_string_lossy().into();
+        cfg.ragnar.mcp_token_env = "KG_TEST_NO_SUCH_VARIABLE".into();
+        cfg.server.ui_token_env = "KG_TEST_NO_SUCH_VARIABLE".into();
+        let (mut app, _jobs) = crate::make_app(cfg).unwrap();
+        let a = Arc::get_mut(&mut app).unwrap();
+        a.ui_token_hash = ui_token.map(token_hash);
+        *a.visible.write().unwrap() = Some(vec!["cartrepo".into()]);
+        let (_tx, rx) = watch::channel(false);
+        (router(app.clone(), rx), app)
+    }
+
+    async fn call(
+        r: &Router,
+        method: &str,
+        uri: &str,
+        host: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> (StatusCode, HeaderMap, String) {
+        let mut b = HttpRequest::builder().method(method).uri(uri).header("host", host);
+        for (k, v) in headers {
+            b = b.header(*k, *v);
+        }
+        let resp = r.clone().oneshot(b.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+        let (parts, body) = resp.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes();
+        (parts.status, parts.headers, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    #[tokio::test]
+    async fn host_check_and_operation_routes() {
+        let dir = tempfile::tempdir().unwrap();
+        let (r, _) = app(dir.path(), None);
+        assert_eq!(call(&r, "GET", "/api/universe", "evil.example", &[], "").await.0, StatusCode::BAD_REQUEST);
+        assert_eq!(call(&r, "GET", "/", "evil.example:8090", &[], "").await.0, StatusCode::BAD_REQUEST);
+        assert_eq!(call(&r, "GET", "/api/universe", "127.0.0.1:8090", &[], "").await.0, StatusCode::OK);
+        assert_eq!(call(&r, "GET", "/api/universe", "localhost", &[], "").await.0, StatusCode::OK);
+        for path in ["/healthz", "/readyz", "/metrics"] {
+            assert_eq!(call(&r, "GET", path, "10.0.0.7:8090", &[], "").await.0, StatusCode::OK, "{path}");
+        }
+        let (_, h, page) = call(&r, "GET", "/", "127.0.0.1", &[("origin", "http://evil")], "").await;
+        assert!(page.contains("app.js"));
+        assert!(h.get("access-control-allow-origin").is_none(), "no CORS");
+        assert!(h.get("content-security-policy").is_some());
+        let (_, _, metrics) = call(&r, "GET", "/metrics", "x", &[], "").await;
+        assert!(metrics.contains("kg_up{dependency=\"nats\"}") && !metrics.contains("cartrepo"));
+    }
+
+    #[tokio::test]
+    async fn ask_is_json_only_and_checks_tools_and_repositories() {
+        let dir = tempfile::tempdir().unwrap();
+        let (r, _) = app(dir.path(), None);
+        let h = "127.0.0.1";
+        assert_eq!(
+            call(&r, "POST", "/api/ask", h, &[("content-type", "text/plain")], "{}").await.0,
+            StatusCode::UNSUPPORTED_MEDIA_TYPE
+        );
+        let json = [("content-type", "application/json")];
+        // without a kg MCP token the tab is off
+        let (s, _, body) = call(&r, "POST", "/api/ask", h, &json, r#"{"tool":"search_code","args":{"query":"x"}}"#).await;
+        assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+        assert_eq!(call(&r, "POST", "/api/ask", h, &json, "not json").await.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn hidden_galaxies_and_search_validation() {
+        let dir = tempfile::tempdir().unwrap();
+        let (r, _) = app(dir.path(), None);
+        let h = "127.0.0.1";
+        assert_eq!(call(&r, "GET", "/api/galaxy/secret", h, &[], "").await.0, StatusCode::NOT_FOUND);
+        assert_eq!(call(&r, "GET", "/api/galaxy/cartrepo", h, &[], "").await.0, StatusCode::NOT_FOUND, "not built yet");
+        assert_eq!(call(&r, "GET", "/api/search?q=ab", h, &[], "").await.0, StatusCode::BAD_REQUEST);
+        assert_eq!(call(&r, "GET", "/api/search?q=abc&kind=nope", h, &[], "").await.0, StatusCode::BAD_REQUEST);
+        assert_eq!(call(&r, "GET", "/api/search?q=abc", h, &[], "").await.0, StatusCode::OK);
+        assert_eq!(
+            call(&r, "POST", "/login", h, &[("content-type", "application/json")], r#"{"token":"x"}"#).await.0,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[tokio::test]
+    async fn a_ui_token_puts_every_api_route_behind_a_cookie() {
+        let dir = tempfile::tempdir().unwrap();
+        let (r, _) = app(dir.path(), Some("s3cret"));
+        let h = "127.0.0.1";
+        assert_eq!(call(&r, "GET", "/api/universe", h, &[], "").await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(call(&r, "GET", "/api/events", h, &[], "").await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(call(&r, "GET", "/", h, &[], "").await.0, StatusCode::OK, "the page itself shows the login");
+        let json = [("content-type", "application/json")];
+        assert_eq!(call(&r, "POST", "/login", h, &json, r#"{"token":"nope"}"#).await.0, StatusCode::UNAUTHORIZED);
+        let (s, headers, _) = call(&r, "POST", "/login", h, &json, r#"{"token":"s3cret"}"#).await;
+        assert_eq!(s, StatusCode::OK);
+        let cookie = headers.get("set-cookie").unwrap().to_str().unwrap().to_string();
+        assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"));
+        let value = cookie.split(';').next().unwrap().to_string();
+        assert_eq!(call(&r, "GET", "/api/universe", h, &[("cookie", &value)], "").await.0, StatusCode::OK);
+        assert_eq!(call(&r, "GET", "/api/universe", h, &[("cookie", "kg_session=forged")], "").await.0, StatusCode::UNAUTHORIZED);
     }
 }

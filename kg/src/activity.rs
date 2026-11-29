@@ -4,7 +4,7 @@
 //! Recording never slows anything down. The MCP server only publishes to NATS and never waits for kg;
 //! inside kg, the NATS reader hands each call to a bounded queue and goes on. One writer thread gathers
 //! what arrived during `batch_ms` and writes it in one transaction. When the queue is full, new calls are
-//! dropped and counted (kg_activity_dropped_total).
+//! dropped and counted (kg_activity_total{result="dropped"}).
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};

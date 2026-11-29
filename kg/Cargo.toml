@@ -2,6 +2,9 @@
 name = "kg"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "The ragnar index drawn as a universe of knowledge, with the MCP calls shown live"
 
 [dependencies]
 anyhow = "1.0.105"
@@ -24,4 +27,6 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 [dev-dependencies]
+http-body-util = "0.1.5"
 tempfile = "3.27.0"
+tower = { version = "0.5.3", features = ["util"] }

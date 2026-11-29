@@ -11,14 +11,14 @@ const T = (k, v) => {
 };
 const pickLang = (cfg) => {
   if (cfg === "en" || cfg === "pt-BR") return cfg;
-  try { if (localStorage.getItem("kg-lang")) return localStorage.getItem("kg-lang"); } catch (e) { /* no storage */ }
+  try { const v = localStorage.getItem("kg-lang"); if (v === "en" || v === "pt-BR") return v; } catch (e) { /* no storage */ }
   return (navigator.language || "en").toLowerCase().startsWith("pt") ? "pt-BR" : "en";
 };
 
 const OUT_C = [0.30, 0.64, 1.0], IN_C = [1.0, 0.37, 0.64]; // "uses" and "is used by"
 const LV = { gal: .22, sys: 1.0 }; // zoom where the hover focus goes from repository to folder, and folder to file
 const BG = [.02, .024, .047];
-const MAXG = 64; // galaxies per draw (uniform array size)
+const MAXG = 120; // galaxies drawn: one uniform per galaxy, within the 256 vectors WebGL2 guarantees
 const MAX_EDGES = 80000; // the heaviest links are drawn; focus still sees all of them
 
 // ---------- utilities ----------
@@ -997,7 +997,9 @@ function buildScene() {
   const keepSel = selF && selF.n ? selF.n.key : null;
   G.length = 0; NODES.length = 0; DUST.length = 0; EDGES.length = 0; byKey.clear(); nextId = 1;
   hoverF = null; curF = null; selF = null; $("#detail").hidden = true;
-  [...DATA.keys()].sort().forEach((repo, gi) => { if (gi < MAXG) G.push(buildGalaxy(DATA.get(repo), gi)); });
+  const names = [...DATA.keys()].sort();
+  names.forEach((repo, gi) => { if (gi < MAXG) G.push(buildGalaxy(DATA.get(repo), gi)); });
+  if (names.length > MAXG) toast(T("tooMany", { n: names.length, max: MAXG })); // narrow ragnar.repos in kg.toml
   for (const g of G) g.k = (S.kGal && S.kGal[g.repo]) || 1;
   linkScene(); layoutGalaxies(); worldDecor();
   rebuildBuffers(); fillSelects(); legend();
@@ -1046,7 +1048,6 @@ function connectEvents() {
     try { XREFS = await api("/api/bridges"); bridgesEtag = p.etag; scheduleScene(); } catch (e) { /* retried on reconnect */ }
   });
   es.addEventListener("lagged", () => { loadUniverse().catch(() => {}); });
-  es.addEventListener("bye", () => es.close());
 }
 
 // ---------- term search (kg.db) ----------

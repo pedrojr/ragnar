@@ -183,6 +183,18 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     Some(unescape(&tag[i..j]))
 }
 
+fn tag_end(s: &str) -> Option<usize> {
+    let mut quoted = false;
+    for (i, c) in s.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            '>' if !quoted => return Some(i),
+            _ => {}
+        }
+    }
+    None
+}
+
 fn lines_attr(v: Option<String>) -> (Option<i64>, Option<i64>) {
     let Some(v) = v else { return (None, None) };
     let mut it = v.splitn(2, '-');
@@ -204,7 +216,8 @@ pub fn parse_search(text: &str) -> Vec<Found> {
             _ => (i, false),
         };
         let after = &rest[i..];
-        let Some(end) = after.find('>') else { break };
+        // the > that closes the tag, outside quoted values: ragnar writes symbol="Cart > Add" as is
+        let Some(end) = tag_end(after) else { break };
         let tag = &after[..end];
         let (start_line, end_line) = lines_attr(attr(tag, "lines"));
         let mut found = Found {
@@ -357,8 +370,15 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mcp");
         let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap_or_else(|e| panic!("{n}: {e}"));
         let s = parse_search(&read("search_code.txt"));
-        assert!(s.len() >= 2 && s.iter().all(|f| !f.repo.is_empty() && f.start_line.is_some()), "{s:?}");
-        assert!(s.iter().any(|f| f.note.as_deref() == Some("ref")));
+        assert_eq!(s.len(), 3, "{s:?}");
+        assert_eq!(s[0].symbol.as_deref(), Some("RedisCartStore > AddItemAsync"));
+        assert_eq!((s[0].note.as_deref(), s[0].start_line, s[0].end_line), (Some("code"), Some(41), Some(77)));
+        assert!(s[0].text.starts_with("public async Task AddItemAsync"), "{:?}", s[0].text);
+        assert_eq!((s[1].path.as_str(), s[1].note.as_deref()), ("src/a&b \"x\".cs", Some("test")));
+        assert_eq!((s[2].path.as_str(), s[2].note.as_deref()), ("main.go", Some("ref")));
+        let f = parse_lines(&read("find_symbol.txt"));
+        assert_eq!(f[0].symbol.as_deref(), Some("RedisCartStore > AddItemAsync"));
+        assert_eq!(f[0].text, "public async Task AddItemAsync(string userId)");
         for tool in ["find_symbol", "find_references", "trace_flow"] {
             let f = parse_lines(&read(&format!("{tool}.txt")));
             assert!(!f.is_empty() && f.iter().all(|x| !x.repo.is_empty() && x.start_line.is_some()), "{tool}: {f:?}");

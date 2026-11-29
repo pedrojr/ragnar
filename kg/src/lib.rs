@@ -84,7 +84,8 @@ pub async fn serve(cfg: Config) -> Result<()> {
             shutdown_signal().await;
             // an open tab keeps its event stream alive: end the streams so the server stops in seconds
             let _ = stop_tx.send(true);
-            let _ = app.push.send(app::Push { event: "bye", data: "{}".into() });
+            // wakes the streams so they see the flag and end; the browsers reconnect to the next process
+            let _ = app.push.send(app::Push { event: "status", data: "{}".into() });
         })
         .await?;
     Ok(())

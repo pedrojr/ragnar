@@ -16,3 +16,4 @@ tests
 *.md
 !README.md
 benchmark/
+kg

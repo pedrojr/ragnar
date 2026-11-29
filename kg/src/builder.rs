@@ -177,9 +177,10 @@ async fn poll_once(
 /// Jobs waiting for their debounce. A repository's events within `debounce_seconds` become one build.
 #[derive(Default)]
 struct Pending {
-    builds: HashMap<String, (Instant, Option<String>)>,
+    /// repo -> (due, latest due, lsn). Each event pushes the due time, but never past three windows after the first.
+    builds: HashMap<String, (Instant, Instant, Option<String>)>,
     removes: BTreeSet<String>,
-    bridges: Option<(Instant, Option<String>)>,
+    bridges: Option<(Instant, Instant, Option<String>)>,
 }
 
 impl Pending {
@@ -188,10 +189,10 @@ impl Pending {
         match job {
             Job::Build { repo, lsn } => {
                 self.removes.remove(&repo);
-                let e = self.builds.entry(repo).or_insert((at, None));
-                e.0 = e.0.max(at);
+                let e = self.builds.entry(repo).or_insert((at, at + debounce * 2, None));
+                e.0 = e.0.max(at).min(e.1);
                 if lsn.is_some() {
-                    e.1 = lsn;
+                    e.2 = lsn;
                 }
             }
             Job::Remove { repo } => {
@@ -199,10 +200,10 @@ impl Pending {
                 self.removes.insert(repo);
             }
             Job::Bridges { lsn } => {
-                let e = self.bridges.get_or_insert((at, None));
-                e.0 = e.0.max(at);
+                let e = self.bridges.get_or_insert((at, at + (debounce * 2).max(Duration::from_secs(60)), None));
+                e.0 = e.0.max(at).min(e.1);
                 if lsn.is_some() {
-                    e.1 = lsn;
+                    e.2 = lsn;
                 }
             }
         }
@@ -212,14 +213,15 @@ impl Pending {
         let now = Instant::now();
         let mut out: Vec<Job> = self.removes.iter().map(|r| Job::Remove { repo: r.clone() }).collect();
         self.removes.clear();
-        let ready: Vec<String> = self.builds.iter().filter(|(_, (t, _))| *t <= now).map(|(r, _)| r.clone()).collect();
+        let ready: Vec<String> = self.builds.iter().filter(|(_, (t, _, _))| *t <= now).map(|(r, _)| r.clone()).collect();
         for r in ready {
-            let (_, lsn) = self.builds.remove(&r).expect("listed above");
+            let (_, _, lsn) = self.builds.remove(&r).expect("listed above");
             out.push(Job::Build { repo: r, lsn });
         }
         // the bridges go after the builds, which may add the declarations they point to
-        if self.builds.is_empty() && self.bridges.as_ref().is_some_and(|(t, _)| *t <= now) {
-            let (_, lsn) = self.bridges.take().expect("checked");
+        // (and wait no longer than their own limit, or a busy repository would hold them back forever)
+        if self.bridges.as_ref().is_some_and(|(t, cap, _)| *t <= now && (self.builds.is_empty() || *cap <= now)) {
+            let (_, _, lsn) = self.bridges.take().expect("checked");
             out.push(Job::Bridges { lsn });
         }
         out
@@ -263,7 +265,12 @@ pub async fn run(app: Arc<App>, mut jobs: UnboundedReceiver<Job>) {
                 for job in pending.due() {
                     let r = match &job {
                         Job::Build { repo, lsn } => build(&app, &mut db, repo, lsn.as_deref()).await,
-                        Job::Remove { repo } => { remove(&app, repo); Ok(()) }
+                        Job::Remove { repo } => {
+                            remove(&app, repo);
+                            // the other galaxies' links to it go too
+                            pending.add(Job::Bridges { lsn: None }, Duration::ZERO);
+                            Ok(())
+                        }
                         Job::Bridges { lsn } => bridges(&app, &mut db, lsn.as_deref()).await,
                     };
                     if let Err(e) = r {
@@ -330,5 +337,18 @@ mod tests {
         p.add(Job::Remove { repo: "b".into() }, Duration::ZERO);
         assert_eq!(p.due(), vec![Job::Remove { repo: "b".into() }, Job::Bridges { lsn: None }]);
         assert!(p.due().is_empty());
+    }
+
+    #[test]
+    fn a_stream_of_events_cannot_postpone_a_build_forever() {
+        let mut p = Pending::default();
+        let w = Duration::from_millis(40);
+        let t0 = Instant::now();
+        while p.due().is_empty() {
+            assert!(t0.elapsed() < Duration::from_secs(2), "the build never came due");
+            p.add(Job::Build { repo: "busy".into(), lsn: None }, w);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(t0.elapsed() >= w && t0.elapsed() < w * 4);
     }
 }
