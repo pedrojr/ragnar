@@ -17,7 +17,8 @@ CLIENTS = {"kg": "KG_MCP_TOKEN", "claude": "DEMO_TOKEN_CLAUDE", "codex": "DEMO_T
 
 def main(work: Path) -> None:
     env_file, acl_file = work / ".env", work / "acl.json"
-    env = dict(line.split("=", 1) for line in env_file.read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+    env = dict(line.split("=", 1) for line in env_file.read_text(encoding="utf-8").splitlines()
+               if "=" in line and not line.startswith("#"))
     acl = json.loads(acl_file.read_text(encoding="utf-8"))
     names = {c["name"] for c in acl["clients"]}
     added = []

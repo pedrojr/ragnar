@@ -37,7 +37,8 @@ def env() -> dict[str, str]:
     path = WORK / ".env"
     if not path.exists():
         sys.exit("kg/example/work/.env not found: run kg/example/up.sh first")
-    return dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
 
 
 def call() -> tuple[str, dict]:
