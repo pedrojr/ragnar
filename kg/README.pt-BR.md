@@ -63,7 +63,7 @@ A demonstração usa portas próprias no host (MCP 18080, NATS 24222, Postgres 2
 
    `RAGNAR_NETWORK` aponta outra rede (padrão `ragnar_default`).
 
-Sem Docker: `cargo run --release -- serve --config kg.toml` dentro de `kg/`, com `KG_DSN_READ` apontando para uma réplica, ou para o primário com `wait_replica = false`. Copie o [kg.example.toml](kg.example.toml) para começar. O `kg check` testa o banco, o NATS e o token do MCP, e avisa quando o servidor MCP lista repositórios que o banco não tem, o que acontece quando dois ambientes respondem na mesma porta.
+Sem Docker: `cargo run --release -- serve --config kg.toml` dentro de `kg/`, com `KG_DSN_READ` apontando para uma réplica, ou para o primário com `wait_replica = false`. Copie o [kg.example.toml](kg.example.toml) para começar. O `kg check` testa o banco, o NATS e o token do MCP, e falha quando o servidor MCP lista repositórios que o banco não tem, o que acontece quando dois ambientes respondem na mesma porta.
 
 ## Usando
 
@@ -87,11 +87,11 @@ A barra lateral tem cinco abas:
 | --- | --- |
 | Termos | Busca nomes de arquivos, pastas, símbolos e tabelas no kg.db e leva até o resultado |
 | MCP | Pergunta com `search_code`, `find_symbol`, `find_references` ou `trace_flow` usando o token do kg. Os resultados abrem no mapa, e o caminho de um `trace_flow` é desenhado |
-| Atividade | As últimas 200 consultas. Clique numa para piscar de novo, ou abra o payload |
+| Atividade | As últimas 200 mensagens do MCP, uma por repositório que a consulta tocou. Clique numa para piscar de novo, ou abra o payload |
 | Estatísticas | Consultas por hora, tempo por ferramenta (média e p95), os arquivos, pastas, símbolos, repositórios e clientes mais lidos, e os candidatos a cache |
 | Ajustes | Duração do piscar, ligações, distância entre itens por nível e por repositório, quais nomes mostrar, idioma |
 
-Os ajustes ficam no navegador. Os padrões vêm do `kg.toml`.
+Os ajustes ficam no navegador. Os padrões vêm do `kg.toml`. A página desenha até 120 galáxias; passando disso ela avisa, e `ragnar.repos` restringe a lista.
 
 ## Estatísticas e candidatos a cache
 
@@ -102,7 +102,7 @@ O `activity.db` é um arquivo SQLite separado. O leitor do NATS põe cada consul
 | `GET /api/stats?hours=24&repo=` | Consultas, consultas por hora, tempo por ferramenta, arquivos, pastas, símbolos, repositórios e clientes mais lidos |
 | `GET /api/stats/hot?hours=24&min_calls=3` | Arquivos e pastas lidos por pelo menos `min_calls` consultas: candidatos a cache na frente do servidor MCP |
 
-Um arquivo é ordenado pelo número de consultas que o leram e depois pelo número de leituras. O número de clientes distintos separa o ponto quente de um agente só daquele que o time inteiro lê.
+O ragnar publica uma mensagem por repositório que a consulta tocou, e o kg conta mensagens: uma consulta que leu três repositórios conta uma vez em cada. Um arquivo é ordenado pelo número de consultas que o leram e depois pelo número de leituras. O número de clientes distintos separa o ponto quente de um agente só daquele que o time inteiro lê.
 
 ## Configuração
 
@@ -113,6 +113,7 @@ Um arquivo é ordenado pelo número de consultas que o leram e depois pelo núme
 | `server.host`, `server.port` | `127.0.0.1`, `8090` | Onde o kg escuta |
 | `server.allowed_hosts` | `["127.0.0.1", "localhost"]` | Cabeçalhos `Host` aceitos, sem a porta |
 | `server.ui_token_env` | `KG_UI_TOKEN` | Variável com o token que abre o kg para a rede |
+| `server.web_dir` | `""` | Serve a página desta pasta em vez do binário, para desenvolvimento |
 | `ragnar.dsn_env` | `KG_DSN_READ` | Variável com o DSN da réplica de leitura (`ragnar_reader`) |
 | `ragnar.mcp_url` | `http://127.0.0.1:8080/mcp` | O servidor MCP do ragnar |
 | `ragnar.mcp_token_env` | `KG_MCP_TOKEN` | Variável com o token do cliente `kg` |
@@ -123,7 +124,7 @@ Um arquivo é ordenado pelo número de consultas que o leram e depois pelo núme
 | `events.user_env`, `password_env`, `token_env` | `KG_NATS_*` | Credenciais do NATS, lidas quando definidas |
 | `events.mcp_subject` | `ragnar.mcp.>` | Consultas ao MCP |
 | `events.index_subject_prefix` | `ragnar.index` | Eventos de índice: o prefixo e `<prefixo>.>` |
-| `events.max_hits_per_second` | `200` | Consultas mostradas por segundo; o resto é descartado e contado |
+| `events.max_hits_per_second` | `200` | Mensagens mostradas ao vivo por segundo; o resto é contado e fica fora da página, mas é gravado no `activity.db` |
 | `build.poll_seconds` | `60` | Intervalo da consulta periódica |
 | `build.acl_poll_seconds` | `600` | De quanto em quanto tempo o `list_repos` é relido |
 | `build.debounce_seconds` | `5` | Eventos de um repositório dentro dessa janela viram uma reconstrução |

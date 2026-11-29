@@ -191,7 +191,7 @@ Com o mesmo `[events] provider = "nats"`, o indexador avisa quando o índice mud
 | --- | --- |
 | `ragnar index` | Uma mensagem do repositório, depois das ligações entre repositórios. Nenhuma quando o commit já estava indexado |
 | `ragnar sync` | Uma mensagem por repositório que mudou, no fim da passada, depois do `link_all` |
-| `ragnar remove` | `mode: "removed"`, com `commit_sha` e `fingerprint` vazios |
+| `ragnar remove` | `mode: "removed"`, com `commit_sha`, `fingerprint` e `indexed_at` iguais a `null` |
 | `ragnar link` | Uma mensagem no prefixo puro (`ragnar.index`): `{"schema", "ts", "lsn", "mode": "link"}` |
 
 `lsn` é a posição do WAL do primário depois do último commit (`pg_current_wal_lsn()`). Quem lê de uma réplica espera `pg_last_wal_replay_lsn()` chegar nele e então lê o commit novo com as ligações.

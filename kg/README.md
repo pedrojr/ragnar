@@ -63,7 +63,7 @@ The demo runs on its own host ports (MCP 18080, NATS 24222, Postgres 25432, embe
 
    `RAGNAR_NETWORK` names another network (default `ragnar_default`).
 
-Without Docker: `cargo run --release -- serve --config kg.toml` from `kg/`, with `KG_DSN_READ` pointing at a replica, or at the primary with `wait_replica = false`. Copy [kg.example.toml](kg.example.toml) to start. `kg check` tests the database, NATS and the MCP token, and warns when the MCP server lists repositories the database does not have, which happens when two environments answer on one port.
+Without Docker: `cargo run --release -- serve --config kg.toml` from `kg/`, with `KG_DSN_READ` pointing at a replica, or at the primary with `wait_replica = false`. Copy [kg.example.toml](kg.example.toml) to start. `kg check` tests the database, NATS and the MCP token, and fails when the MCP server lists repositories the database does not have, which happens when two environments answer on one port.
 
 ## Using it
 
@@ -87,11 +87,11 @@ The sidebar has five tabs:
 | --- | --- |
 | Terms | Searches file, folder, symbol and table names in kg.db and flies to the result |
 | MCP | Asks `search_code`, `find_symbol`, `find_references` or `trace_flow` with the kg token. Results open on the map, and a `trace_flow` path is drawn |
-| Activity | The last 200 calls. Click one to blink it again, or open its payload |
+| Activity | The last 200 MCP messages, one per repository a call touched. Click one to blink it again, or open its payload |
 | Stats | Calls per hour, time per tool (average and p95), the most read files, folders, symbols, repositories and clients, and the cache candidates |
 | Settings | Blink duration, links, the distance between items at each level and per repository, which names to show, language |
 
-Settings stay in the browser. The defaults come from `kg.toml`.
+Settings stay in the browser. The defaults come from `kg.toml`. The page draws up to 120 galaxies; past that it says so, and `ragnar.repos` narrows the list.
 
 ## Statistics and cache candidates
 
@@ -102,7 +102,7 @@ Settings stay in the browser. The defaults come from `kg.toml`.
 | `GET /api/stats?hours=24&repo=` | Calls, calls per hour, time per tool, top files, folders, symbols, repositories and clients |
 | `GET /api/stats/hot?hours=24&min_calls=3` | Files and folders read by at least `min_calls` calls: candidates for a cache in front of the MCP server |
 
-A file is ranked by how many calls read it, then by how many times. The number of distinct clients tells a hot spot of one agent from one the whole team reads.
+Ragnar publishes one message per repository a call touched, and kg counts messages: a call that read three repositories counts once in each. A file is ranked by how many calls read it, then by how many times. The number of distinct clients tells a hot spot of one agent from one the whole team reads.
 
 ## Configuration
 
@@ -113,6 +113,7 @@ A file is ranked by how many calls read it, then by how many times. The number o
 | `server.host`, `server.port` | `127.0.0.1`, `8090` | Where kg listens |
 | `server.allowed_hosts` | `["127.0.0.1", "localhost"]` | `Host` headers accepted, without the port |
 | `server.ui_token_env` | `KG_UI_TOKEN` | Variable with the token that opens kg to the network |
+| `server.web_dir` | `""` | Serves the page from this folder instead of the binary, for development |
 | `ragnar.dsn_env` | `KG_DSN_READ` | Variable with the DSN of the read replica (`ragnar_reader`) |
 | `ragnar.mcp_url` | `http://127.0.0.1:8080/mcp` | The ragnar MCP server |
 | `ragnar.mcp_token_env` | `KG_MCP_TOKEN` | Variable with the token of the `kg` client |
@@ -123,7 +124,7 @@ A file is ranked by how many calls read it, then by how many times. The number o
 | `events.user_env`, `password_env`, `token_env` | `KG_NATS_*` | NATS credentials, read when set |
 | `events.mcp_subject` | `ragnar.mcp.>` | MCP calls |
 | `events.index_subject_prefix` | `ragnar.index` | Index events: the prefix and `<prefix>.>` |
-| `events.max_hits_per_second` | `200` | Calls shown per second; the rest are dropped and counted |
+| `events.max_hits_per_second` | `200` | Messages shown live per second; the rest are counted and left out of the page, but still recorded in `activity.db` |
 | `build.poll_seconds` | `60` | Poller interval |
 | `build.acl_poll_seconds` | `600` | How often `list_repos` is read again |
 | `build.debounce_seconds` | `5` | Events of one repository within this window become one rebuild |

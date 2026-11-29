@@ -191,7 +191,7 @@ With the same `[events] provider = "nats"`, the indexer tells when the index cha
 | --- | --- |
 | `ragnar index` | One message for the repository, after its cross-repository links. None when the commit was already indexed |
 | `ragnar sync` | One message per repository that changed, at the end of the pass, after `link_all` |
-| `ragnar remove` | `mode: "removed"`, with `commit_sha` and `fingerprint` empty |
+| `ragnar remove` | `mode: "removed"`, with `commit_sha`, `fingerprint` and `indexed_at` set to `null` |
 | `ragnar link` | One message on the bare prefix (`ragnar.index`): `{"schema", "ts", "lsn", "mode": "link"}` |
 
 `lsn` is the primary's WAL position after the last commit (`pg_current_wal_lsn()`). A reader of a replica waits until `pg_last_wal_replay_lsn()` reaches it, and then reads the new commit with its links.

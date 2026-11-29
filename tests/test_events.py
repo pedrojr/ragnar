@@ -218,3 +218,69 @@ def test_send_now_delivers_before_returning():
         return got
 
     assert sorted(asyncio.run(run())) == sorted([f"{prefix}.shop_web", prefix])
+
+
+class _Recorder:
+    def __init__(self):
+        self.calls = []
+
+    def runs(self, runs):
+        self.calls.append(("runs", runs))
+
+    def link(self):
+        self.calls.append(("link",))
+
+
+def _cli(monkeypatch, tmp_path):
+    from ragnar import cli
+
+    rec = _Recorder()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RAGNAR_DSN_WRITE", "postgresql://u:p@127.0.0.1:1/x")
+    monkeypatch.setattr(cli, "index_events", lambda *a, **k: rec)
+    return cli, rec
+
+
+def test_cli_publishes_after_index_only_when_something_changed(monkeypatch, tmp_path):
+    from ragnar import indexer
+    from ragnar.indexer import Result
+
+    cli, rec = _cli(monkeypatch, tmp_path)
+    mode = ["full"]
+    monkeypatch.setattr(indexer, "index", lambda *a, **k: Result("shop", mode[0], "c" * 40, 3, 4, 0, 0.1))
+    monkeypatch.setattr("ragnar.embedder.from_settings", lambda s: None)
+    cli.main(["index", str(tmp_path), "shop"])
+    assert rec.calls == [("runs", [("shop", "full", 3)])]
+    mode[0] = "unchanged"
+    cli.main(["index", str(tmp_path), "shop"])
+    assert len(rec.calls) == 1, "an unchanged commit sends nothing"
+
+
+def test_cli_remove_and_link_publish(monkeypatch, tmp_path):
+    from ragnar import cleanup, xref
+
+    cli, rec = _cli(monkeypatch, tmp_path)
+    order = []
+    monkeypatch.setattr(cleanup, "remove_repo", lambda dsn, repo, dry: {"code_chunk": 1, "code_symbol": 0, "code_edge": 0})
+    monkeypatch.setattr(xref, "link_all", lambda dsn, **k: order.append("link_all") or {})
+    cli.main(["remove", "shop", "--dry-run"])
+    assert rec.calls == [] and order == [], "a dry run changes nothing and says nothing"
+    cli.main(["remove", "shop"])
+    assert order == ["link_all"] and rec.calls == [("runs", [("shop", "removed", 0)])]
+    rec.calls.clear()
+    cli.main(["link"])
+    assert rec.calls == [("link",)]
+
+
+def test_the_error_callback_is_quiet_before_the_first_connection(capsys):
+    import asyncio
+
+    sink = NatsSink(Events(provider="nats", url="nats://127.0.0.1:1"), environ={})
+    asyncio.run(sink._on_error(OSError("refused")))
+    assert capsys.readouterr().err == ""
+    sink.connected.set()
+    asyncio.run(sink._on_error(OSError("refused")))
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "OSError refused" in err
+    sink.connected.clear()
+    sink.close()
