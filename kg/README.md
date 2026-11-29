@@ -106,7 +106,7 @@ Ragnar publishes one message per repository a call touched, and kg counts messag
 
 ## Configuration
 
-`kg.toml`, or the environment with `KG__<SECTION>__<KEY>`, such as `KG__UI__HIT_TTL_SECONDS=15`. See [kg.example.toml](kg.example.toml).
+`kg.toml`, or the environment with `KG__<SECTION>__<KEY>`, such as `KG__UI__HIT_TTL_SECONDS=15`. A variable takes the type of its key: text stays text, and a list takes `["a", "b"]` or `a, b`. See [kg.example.toml](kg.example.toml).
 
 | Key | Default | Meaning |
 | --- | --- | --- |

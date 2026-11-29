@@ -106,7 +106,7 @@ O ragnar publica uma mensagem por repositório que a consulta tocou, e o kg cont
 
 ## Configuração
 
-`kg.toml`, ou o ambiente com `KG__<SEÇÃO>__<CHAVE>`, como `KG__UI__HIT_TTL_SECONDS=15`. Veja o [kg.example.toml](kg.example.toml).
+`kg.toml`, ou o ambiente com `KG__<SEÇÃO>__<CHAVE>`, como `KG__UI__HIT_TTL_SECONDS=15`. A variável segue o tipo da chave: texto continua texto, e uma lista aceita `["a", "b"]` ou `a, b`. Veja o [kg.example.toml](kg.example.toml).
 
 | Chave | Padrão | Significado |
 | --- | --- | --- |

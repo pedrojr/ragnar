@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 #[derive(Default)]
 pub struct Config {
@@ -18,7 +18,7 @@ pub struct Config {
     pub ui: Ui,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Server {
     pub host: String,
@@ -30,7 +30,7 @@ pub struct Server {
     pub web_dir: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Ragnar {
     pub dsn_env: String,
@@ -42,7 +42,7 @@ pub struct Ragnar {
     pub wait_replica: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Events {
     pub nats_url: String,
@@ -54,7 +54,7 @@ pub struct Events {
     pub max_hits_per_second: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Build {
     pub poll_seconds: u64,
@@ -64,7 +64,7 @@ pub struct Build {
     pub db_path: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Activity {
     pub db_path: String,
@@ -77,7 +77,7 @@ pub struct Activity {
     pub recent: usize,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Ui {
     pub hit_ttl_seconds: u32,
@@ -152,6 +152,7 @@ impl Config {
             }
             None => toml::Table::new(),
         };
+        let defaults = toml::Table::try_from(Config::default()).context("default configuration")?;
         for (name, value) in env {
             let Some(rest) = name.strip_prefix("KG__") else { continue };
             let mut parts = rest.splitn(2, "__");
@@ -162,7 +163,8 @@ impl Config {
             let key = key.to_lowercase();
             let entry = table.entry(section.clone()).or_insert_with(|| toml::Value::Table(toml::Table::new()));
             let toml::Value::Table(t) = entry else { bail!("{section} is not a section") };
-            t.insert(key, parse_value(value));
+            let kind = defaults.get(&section).and_then(|v| v.as_table()).and_then(|t| t.get(&key));
+            t.insert(key, parse_value(value, kind));
         }
         let cfg: Config = toml::Value::Table(table).try_into().context("invalid kg configuration")?;
         cfg.validate()?;
@@ -198,12 +200,21 @@ impl Config {
     }
 }
 
-/// A value from the environment: a TOML literal (number, boolean, array) when it parses as one, text otherwise.
-fn parse_value(raw: &str) -> toml::Value {
-    let doc = format!("v = {raw}");
-    match doc.parse::<toml::Table>() {
+/// A value from the environment, read as the type of the key's default: text stays text (a client named
+/// 2024 is not a number), a list takes TOML (`["a", "b"]`) or comma-separated text (`a, b`), and anything
+/// else is a TOML literal (number, boolean). An unknown key keeps the literal, and the load then rejects it.
+fn parse_value(raw: &str, default: Option<&toml::Value>) -> toml::Value {
+    let literal = || match format!("v = {raw}").parse::<toml::Table>() {
         Ok(mut t) => t.remove("v").unwrap_or_else(|| toml::Value::String(raw.into())),
         Err(_) => toml::Value::String(raw.into()),
+    };
+    match default {
+        Some(toml::Value::String(_)) => toml::Value::String(raw.into()),
+        Some(toml::Value::Array(_)) if raw.trim_start().starts_with('[') => literal(),
+        Some(toml::Value::Array(_)) => toml::Value::Array(
+            raw.split(',').map(str::trim).filter(|x| !x.is_empty()).map(|x| toml::Value::String(x.into())).collect(),
+        ),
+        _ => literal(),
     }
 }
 
@@ -283,6 +294,23 @@ mod tests {
         assert_eq!(c.ragnar.repos, vec!["shop-*"]);
         assert_eq!(c.server.host, "0.0.0.0");
         assert!(!c.ragnar.wait_replica);
+    }
+
+    #[test]
+    fn environment_text_keeps_the_type_of_the_key() {
+        let c = Config::load(
+            None,
+            &env(&[
+                ("KG__RAGNAR__MCP_CLIENT_NAME", "2024"),
+                ("KG__SERVER__ALLOWED_HOSTS", "kg.local, 127.0.0.1"),
+                ("KG__RAGNAR__REPOS", "cartservice"),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(c.ragnar.mcp_client_name, "2024");
+        assert_eq!(c.server.allowed_hosts, vec!["kg.local", "127.0.0.1"]);
+        assert_eq!(c.ragnar.repos, vec!["cartservice"]);
+        assert!(Config::load(None, &env(&[("KG__SERVER__PORT", "http")])).is_err());
     }
 
     #[test]
