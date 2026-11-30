@@ -274,13 +274,14 @@ def test_cli_remove_and_link_publish(monkeypatch, tmp_path):
 
 def test_the_error_callback_is_quiet_before_the_first_connection(capsys):
     import asyncio
+    import threading
 
-    sink = NatsSink(Events(provider="nats", url="nats://127.0.0.1:1"), environ={})
+    # no thread: a real connection attempt prints its own error and races with the asserts
+    sink = NatsSink.__new__(NatsSink)
+    sink.cfg, sink.connected = Events(provider="nats", url="nats://127.0.0.1:1"), threading.Event()
     asyncio.run(sink._on_error(OSError("refused")))
     assert capsys.readouterr().err == ""
     sink.connected.set()
     asyncio.run(sink._on_error(OSError("refused")))
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "OSError refused" in err
-    sink.connected.clear()
-    sink.close()
