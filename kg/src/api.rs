@@ -314,14 +314,13 @@ async fn ask(State(c): State<Ctx>, headers: HeaderMap, body: axum::body::Bytes) 
             let all = mcp::parse(&q.tool, &text);
             let parsed = all.len();
             let found: Vec<_> = all.into_iter().filter(|f| c.app.is_visible(&f.repo)).collect();
-            // the server's own message ("No symbol matches ...") only when it found nothing at all: a first line
-            // of results may name a repository kg does not show
+            // the server's own message ("No symbol matches ...") only when it found nothing at all, and only its
+            // "No ..." line: any other line, such as a result kg could not read, may name a repository kg does not show
             let empty = found.is_empty().then(|| {
-                if parsed == 0 {
-                    text.lines().next().unwrap_or("").to_string()
-                } else {
-                    "no results in the repositories kg shows".into()
-                }
+                (parsed == 0)
+                    .then(|| mcp::empty_message(&text))
+                    .flatten()
+                    .unwrap_or_else(|| "no results in the repositories kg shows".into())
             });
             Json(json!({"tool": q.tool, "results": found, "empty": empty, "ms": t0.elapsed().as_millis() as u64})).into_response()
         }

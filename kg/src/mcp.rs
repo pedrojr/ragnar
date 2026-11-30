@@ -195,7 +195,10 @@ fn tag_end(s: &str) -> Option<usize> {
     None
 }
 
-fn lines_attr(v: Option<String>) -> (Option<i64>, Option<i64>) {
+/// First and last line of a "3-9" range; one number is both.
+type Lines = (Option<i64>, Option<i64>);
+
+fn lines_attr(v: Option<String>) -> Lines {
     let Some(v) = v else { return (None, None) };
     let mut it = v.splitn(2, '-');
     let a = it.next().and_then(|x| x.trim().parse().ok());
@@ -264,14 +267,7 @@ pub fn parse_lines(text: &str) -> Vec<Found> {
         {
             l = rest;
         }
-        let Some((loc, rest)) = l.split_once("  ") else { continue };
-        // repo:path:line, where the path holds no colon in practice but the repository may not either
-        let Some((left, num)) = loc.rsplit_once(':') else { continue };
-        let Some((repo, path)) = left.split_once(':') else { continue };
-        let (start_line, end_line) = lines_attr(Some(num.to_string()));
-        if start_line.is_none() || repo.is_empty() || path.is_empty() || repo.contains(' ') {
-            continue;
-        }
+        let Some((repo, path, (start_line, end_line), rest)) = location(l) else { continue };
         let rest = rest.trim();
         let (body, note) = match rest.rsplit_once("  [") {
             Some((b, n)) if n.ends_with(']') => (b.trim(), Some(n.trim_end_matches(']').to_string())),
@@ -297,6 +293,30 @@ pub fn parse_lines(text: &str) -> Vec<Found> {
         });
     }
     out
+}
+
+/// "repo:path:line[-end]  rest" split into its parts. The repository holds no colon and no space; the path
+/// may hold either, even two spaces in a row, so the location ends at the first double space that follows a
+/// line number.
+fn location(l: &str) -> Option<(&str, &str, Lines, &str)> {
+    l.match_indices("  ").find_map(|(i, _)| {
+        let (left, num) = l[..i].rsplit_once(':')?;
+        let (repo, path) = left.split_once(':')?;
+        let lines = lines_attr(Some(num.to_string()));
+        (lines.0.is_some() && !repo.is_empty() && !path.is_empty() && !repo.contains(' ')).then_some((
+            repo,
+            path,
+            lines,
+            &l[i + 2..],
+        ))
+    })
+}
+
+/// The server's own "No ..." line, when a reply holds no result. ragnar starts every such message with "No "
+/// (search_code puts it inside its tags), and a result line never does: it starts with a repository name,
+/// which holds no space. Anything else may name a repository kg does not show, so it never reaches the page.
+pub fn empty_message(text: &str) -> Option<String> {
+    text.lines().find(|l| l.starts_with("No ")).map(str::to_string)
 }
 
 pub fn parse(tool: &str, text: &str) -> Vec<Found> {
@@ -350,6 +370,25 @@ mod tests {
         assert_eq!(f[0].text, "public void Add()");
         assert_eq!((f[1].symbol.clone(), f[1].note.as_deref()), (None, Some("ref")));
         assert_eq!((f[2].path.as_str(), f[2].note.as_deref()), ("main.go", Some("checkout [xref]")));
+    }
+
+    #[test]
+    fn paths_with_two_spaces_and_colons() {
+        let t = "cart:docs/old  notes/a:b.cs:3  in Old  [ref]\n    x\n1. shop:my  dir/main.go:9  -> pay  [xref]\n";
+        let f = parse_lines(t);
+        assert_eq!(f.len(), 2, "{f:?}");
+        assert_eq!((f[0].repo.as_str(), f[0].path.as_str(), f[0].start_line), ("cart", "docs/old  notes/a:b.cs", Some(3)));
+        assert_eq!((f[0].symbol.as_deref(), f[0].note.as_deref(), f[0].text.as_str()), (Some("Old"), Some("ref"), "x"));
+        assert_eq!((f[1].path.as_str(), f[1].note.as_deref()), ("my  dir/main.go", Some("pay [xref]")));
+    }
+
+    #[test]
+    fn only_the_no_line_of_an_empty_reply_is_shown() {
+        assert_eq!(empty_message("No symbol matches 'x'.").as_deref(), Some("No symbol matches 'x'."));
+        let none = "<retrieved_context>\nNo results. Try other words, a wider path_prefix, or grep.\n</retrieved_context>\n";
+        assert_eq!(empty_message(none).as_deref(), Some("No results. Try other words, a wider path_prefix, or grep."));
+        // a result line kg could not read names its repository: it is not a message
+        assert_eq!(empty_message("secret:odd path:x  Foo  [class]\n    No way"), None);
     }
 
     #[test]
