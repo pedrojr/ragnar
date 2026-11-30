@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  RAGNAR_REF: b0967a0a7d87932e56c0266522217979a71bf8ca
+  RAGNAR_REF: 47834d999ae10936bd0781b513d25aec4f13f9ee
 
 jobs:
   index:
