@@ -240,11 +240,33 @@ async fn galaxy(State(c): State<Ctx>, Path(repo): Path<String>, headers: HeaderM
 }
 
 async fn bridges(State(c): State<Ctx>, headers: HeaderMap) -> Response {
-    match c.app.store.blob("bridges") {
-        Ok(Some((etag, bytes))) => gz_reply(&headers, etag, bytes),
-        Ok(None) => Json(json!([])).into_response(),
-        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    let (etag, bytes) = match c.app.store.blob("bridges") {
+        Ok(Some(b)) => b,
+        Ok(None) => return Json(json!([])).into_response(),
+        Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    // The blob was built for the visible list stored with it. Between an ACL change and the rebuild that
+    // follows, the stored blob may hold edges of a repository that is now hidden: filter it on the fly.
+    let visible: std::collections::BTreeSet<String> = c.app.visible().into_iter().collect();
+    let built_for: std::collections::BTreeSet<String> =
+        c.app.store.meta("bridges_for").ok().flatten().unwrap_or_default().lines().map(String::from).collect();
+    if visible == built_for {
+        return gz_reply(&headers, etag, bytes);
     }
+    match visible_bridges(&bytes, &visible) {
+        Some(rows) => Json(rows).into_response(),
+        None => err(StatusCode::INTERNAL_SERVER_ERROR, "stored blob is not gzip JSON"),
+    }
+}
+
+/// The rows of a gzip bridges blob ([src_repo, src_path, dst_repo, dst_path, weight]) whose two ends are visible.
+pub fn visible_bridges(gz: &[u8], visible: &std::collections::BTreeSet<String>) -> Option<Value> {
+    use std::io::Read;
+    let mut text = Vec::new();
+    flate2::read::GzDecoder::new(gz).read_to_end(&mut text).ok()?;
+    let rows: Vec<Value> = serde_json::from_slice(&text).ok()?;
+    let seen = |v: &Value, i: usize| v.get(i).and_then(Value::as_str).is_some_and(|r| visible.contains(r));
+    Some(Value::Array(rows.into_iter().filter(|r| seen(r, 0) && seen(r, 2)).collect()))
 }
 
 #[derive(Deserialize)]
@@ -469,6 +491,15 @@ async fn metrics(State(c): State<Ctx>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bridges_of_a_hidden_repository_are_dropped() {
+        let blob = crate::store::gzip(br#"[["cart","a.cs","ads","b.java",2],["cart","a.cs","secret","c.go",1]]"#);
+        let visible = ["ads".to_string(), "cart".to_string()].into_iter().collect();
+        let rows = visible_bridges(&blob, &visible).unwrap();
+        assert_eq!(rows, json!([["cart", "a.cs", "ads", "b.java", 2]]));
+        assert!(visible_bridges(b"not gzip", &visible).is_none());
+    }
 
     #[test]
     fn host_without_port() {
