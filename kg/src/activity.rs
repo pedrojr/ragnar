@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS call (
   ms integer NOT NULL, nodes integer NOT NULL, truncated integer NOT NULL
 );
 CREATE INDEX IF NOT EXISTS call_ts ON call (ts);
+CREATE INDEX IF NOT EXISTS call_tool_ms ON call (tool, ms);
 CREATE TABLE IF NOT EXISTS touch (
   call integer NOT NULL, ts integer NOT NULL, repo text NOT NULL, path text NOT NULL, folder text NOT NULL,
   symbol text, step text NOT NULL
@@ -266,31 +267,28 @@ impl Activity {
         };
         let by_repo = count("repo")?;
         let by_client = count("client")?;
+        // count and average in SQL; the p95 reads one row per tool instead of loading every time of the window
         let mut by_tool = Vec::new();
         {
-            let mut st = c.prepare(&format!("SELECT tool, ms FROM call WHERE {calls_where} ORDER BY tool, ms"))?;
-            let mut cur: Option<(String, Vec<i64>)> = None;
-            let mut flush = |t: Option<(String, Vec<i64>)>| {
-                if let Some((tool, ms)) = t {
-                    let n = ms.len();
-                    let avg = ms.iter().sum::<i64>() as f64 / n as f64;
-                    let p95 = ms[((n as f64 * 0.95).ceil() as usize).saturating_sub(1).min(n - 1)];
-                    by_tool.push(ToolTime { tool, calls: n as i64, avg_ms: (avg * 10.0).round() / 10.0, p95_ms: p95 });
-                }
-            };
-            let rows =
-                st.query_map(rusqlite::params_from_iter(base.iter()), |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
-            for row in rows {
-                let (tool, ms) = row?;
-                match &mut cur {
-                    Some((t, list)) if *t == tool => list.push(ms),
-                    _ => {
-                        flush(cur.take());
-                        cur = Some((tool, vec![ms]));
-                    }
-                }
+            let mut st = c.prepare(&format!("SELECT tool, count(*), avg(ms) FROM call WHERE {calls_where} GROUP BY tool"))?;
+            let tools = st
+                .query_map(rusqlite::params_from_iter(base.iter()), |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            let n_tool = base.len() + 1;
+            let mut p95 = c.prepare(&format!(
+                "SELECT ms FROM call WHERE {calls_where} AND tool = ?{n_tool} ORDER BY ms LIMIT 1 OFFSET ?{}",
+                n_tool + 1
+            ))?;
+            for (tool, n, avg) in tools {
+                let offset = ((n as f64 * 0.95).ceil() as i64 - 1).clamp(0, n - 1);
+                let mut args = base.to_vec();
+                args.push(tool.clone().into());
+                args.push(offset.into());
+                let p = p95.query_row(rusqlite::params_from_iter(args.iter()), |r| r.get::<_, i64>(0))?;
+                by_tool.push(ToolTime { tool, calls: n, avg_ms: (avg * 10.0).round() / 10.0, p95_ms: p });
             }
-            flush(cur.take());
         }
         by_tool.sort_by(|a, b| b.calls.cmp(&a.calls).then(a.tool.cmp(&b.tool)));
         let top_files = self.areas(&c, "t.path", &base, &inr, limit, 1)?;
@@ -388,6 +386,21 @@ mod tests {
             assert!(t0.elapsed() < Duration::from_secs(5), "writer did not catch up");
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn p95_is_the_95th_of_100_calls_of_visible_repositories() {
+        let dir = tempfile::tempdir().unwrap();
+        let (rec, act) = start(&dir.path().join("a.db"), 1000, Duration::from_millis(20), 30, 2).unwrap();
+        let t = now_ms();
+        for ms in (1..=100).rev() {
+            rec.record(call(t, "cart", "search_code", "claude", ms, &["a.cs"]));
+        }
+        rec.record(call(t, "secret", "search_code", "claude", 9999, &["x.go"]));
+        wait_recorded(&rec, 101);
+        let s = act.stats(t - 1000, t + 1000, &["cart".to_string()], 10).unwrap();
+        let st = &s.by_tool[0];
+        assert_eq!((st.calls, st.avg_ms, st.p95_ms), (100, 50.5, 95));
     }
 
     #[test]
