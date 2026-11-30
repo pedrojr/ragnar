@@ -92,6 +92,25 @@ def test_grep_terms_keep_accented_words_whole_and_add_the_plain_form():
     assert grep_terms("the getUserById helper", STOPWORDS) == [("getUserById",), ("helper",)]
 
 
+def test_changelog_bookkeeping_leaves_the_question():
+    from ragnar.evaluation import strip_bookkeeping
+
+    # the units between "--" are the answer itself; date, marker, ticket, link and author are not words to ask with
+    assert strip_bookkeeping("18/03/2025 -- Equiplano.LerXml -- [*] #TK-6736: Possível solução para a leitura do "
+                             "XML.   Por: Fulano de Tal") == "Possível solução para a leitura do XML."
+    assert strip_bookkeeping("[+]TK-7017 Adicionado Banco Credisan Por Fulano") == "Adicionado Banco Credisan"
+    assert strip_bookkeeping("Correção para compilação em Linux https://forum.example/topic/1") == \
+        "Correção para compilação em Linux"
+    # squashed changelog entries: the first one is the question
+    assert strip_bookkeeping("-- A -- [*] Troca de provedor da cidade. -- B -- [+] Novo código") == \
+        "Troca de provedor da cidade."
+    assert strip_bookkeeping("Juros CEF CNAB 400 por Fulano H Silva - Apelido") == "Juros CEF CNAB 400"
+    assert strip_bookkeeping("Limpa dados da sessão (por: DSA)") == "Limpa dados da sessão"
+    # "por" inside a sentence stays
+    assert strip_bookkeeping("Substitui o cálculo por tabela") == "Substitui o cálculo por tabela"
+    assert strip_bookkeeping("fix(api): handle empty body\n\nbody") == "handle empty body\n\nbody"
+
+
 def test_informative_messages_say_what_changed():
     from ragnar.evaluation import informative
 

@@ -28,7 +28,15 @@ from .search import Pipeline, estimate_tokens
 COMMIT_MARK, BODY_END = "\x1ecommit\x1e", "\x1eend\x1e"
 SKIP_COMMIT = re.compile(r"^(merge|bump|chore|release|revert|format|wip)\b", re.I)
 # "#(ABC-123) - ", "[ABC-123] ", "ABC-123: " and "fix - " are bookkeeping, not words a person would ask with
-TICKET = re.compile(r"^\s*(?:(?:[#\[(]+[A-Z][A-Z0-9]+-\d+[\])]+|[A-Z][A-Z0-9]+-\d+\s*[-:–—])\s*[-:–—]?\s*)+")
+TICKET = re.compile(r"^\s*(?:(?:[#\[(]+[A-Z][A-Z0-9]+-\d+[\])]+|#?[A-Z][A-Z0-9]+-\d+(?:\s*[-:–—]|\s))\s*[-:–—]?\s*)+")
+# changelog-style commits of long-lived projects: "18/03/2025 -- Unit1, Unit2 -- [*] text. Por: Author"
+CHANGELOG_DATE = re.compile(r"^\s*\d{1,2}/\d{1,2}/\d{2,4}\s*")
+CHANGELOG_UNITS = re.compile(r"^\s*--\s+\S.*?\s--\s*")
+CHANGELOG_MARK = re.compile(r"^\s*\[[+*-]\]\s*")
+URL = re.compile(r"\s*https?://\S+")
+# "Por: Name", "(por: DSA)", "por Name Surname - nick" at the end. A lowercase "por" before one word is a common word
+AUTHOR = re.compile(r"\s*\((?i:por|by):[^)]*\)|\s+(?i:por|by)\s*:\s.*$|\s+Por\s+[A-ZÀ-Ý].*$"
+                    r"|\s+por\s+[A-ZÀ-Ý][\w.]*(?:\s+[A-ZÀ-Ý][\w.]*)+(?:\s+-\s+\S+)?\s*$")
 COMMIT_TYPE = re.compile(r"^(?:fix|feat|refactor|perf|test|docs|style)(?:\([^)]*\))?!?\s*[-:–—]\s*", re.I)
 HUB_SHARE = 0.05  # a file changed by more than this share of the commits is a hub
 HUB_MIN_COMMITS = 5
@@ -51,7 +59,19 @@ def _git(repo: str, *args: str) -> str:
 
 
 def strip_bookkeeping(message: str) -> str:
-    """The commit message without a leading ticket key or commit type."""
+    """The commit message without a leading ticket key or commit type, and without changelog bookkeeping.
+
+    Long-lived projects often write changelog lines as commits: "18/03/2025 -- UnitName -- [*] #TK-6736: Fix the
+    reading of the XML. Por: Author https://forum/...". The date, the list of changed units (the answer itself),
+    the change marker, the author and the links are not what a person asks with."""
+    first, sep, rest = message.partition("\n")
+    first = CHANGELOG_DATE.sub("", first, count=1)
+    first = CHANGELOG_UNITS.sub("", first, count=1)
+    first = CHANGELOG_MARK.sub("", first, count=1)
+    first = re.split(r"\s+--\s+\S[^\n]*?\s--\s|\s+\[[+*-]\]", first, maxsplit=1)[0]  # squashed entries: the first
+    first = URL.sub("", first)
+    first = re.sub(r"\s{2,}", " ", AUTHOR.sub("", first)).strip(" -–—;:")
+    message = first + sep + rest
     return COMMIT_TYPE.sub("", TICKET.sub("", message, count=1), count=1)
 
 
@@ -73,13 +93,17 @@ def build_golden(repo: str, snapshot: str, branch: str = "main") -> list[dict]:
     # changed in passing: as a right answer it is noise, so it leaves the relevant list.
     changes = Counter(f for _, _, files in commits for f in set(files))
     hubs = {f for f, n in changes.items() if n >= max(HUB_MIN_COMMITS, HUB_SHARE * len(commits))}
-    golden = []
+    golden: dict[str, dict] = {}
     for sha, message, files in commits:
         relevant = [f for f in files if f not in hubs]
         asks = not SKIP_COMMIT.match(message) and len(message) >= 25 and informative(message)
         if asks and 1 <= len(files) <= 5 and relevant:
-            golden.append({"id": sha[:10], "query": message, "relevant": relevant})
-    return golden
+            if message in golden:  # the same words on several commits: any of their files answers them
+                same = golden[message]["relevant"]
+                same.extend(f for f in relevant if f not in same)
+            else:
+                golden[message] = {"id": sha[:10], "query": message, "relevant": relevant}
+    return list(golden.values())
 
 
 def informative(message: str) -> bool:

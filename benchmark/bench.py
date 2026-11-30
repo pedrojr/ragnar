@@ -73,24 +73,29 @@ def tokens(text: str) -> int:
     return len(text) // CHARS_PER_TOKEN + 1
 
 
-def cmd_prepare(_: argparse.Namespace) -> None:
+def cmd_prepare(args: argparse.Namespace) -> None:
     from ragnar.evaluation import build_golden
 
     (QUESTIONS / "history").mkdir(parents=True, exist_ok=True)
     REPOS.mkdir(exist_ok=True)
-    for entry in manifest():
+    for entry in [e for e in manifest() if not args.repo or e["name"] in args.repo]:
         name = entry["name"]
         if not (REPOS / name).exists():
             subprocess.run(["git", "clone", "--quiet", "--filter=blob:none", entry["url"], str(REPOS / name)], check=True)
         git(name, "checkout", "--quiet", "--detach", entry["snapshot"])
         branch = f"origin/{entry['branch']}"
         golden = [q for q in build_golden(str(REPOS / name), entry["snapshot"], branch)]
-        kept = []
+        kept: dict[str, dict] = {}
         for q in golden:
             q["relevant"] = [p for p in q["relevant"] if not excluded(entry, p)]
             q["query"] = re.sub(r"\s*\(#\d+\)\s*$", "", q["query"].splitlines()[0]).strip()  # subject only, as a person would ask
             if q["relevant"] and len(q["query"]) >= 20:
-                kept.append(q)
+                if q["query"] in kept:  # the same subject on several commits: any of their files answers it
+                    same = kept[q["query"]]["relevant"]
+                    same.extend(p for p in q["relevant"] if p not in same)
+                else:
+                    kept[q["query"]] = q
+        kept = list(kept.values())
         path = QUESTIONS / "history" / f"{name}.jsonl"
         path.write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in kept), encoding="utf-8")
         print(f"{name}: snapshot {entry['snapshot']}, {len(kept)} history questions", flush=True)
@@ -338,7 +343,9 @@ def print_summary(rows: list[dict]) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("prepare").set_defaults(fn=cmd_prepare)
+    s = sub.add_parser("prepare")
+    s.add_argument("--repo", action="append", default=[])
+    s.set_defaults(fn=cmd_prepare)
     s = sub.add_parser("index")
     s.add_argument("--label", required=True)
     s.add_argument("--repo", action="append", default=[])
