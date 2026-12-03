@@ -66,3 +66,13 @@ url = "https://github.com/gin-gonic/gin.git"
 branch = "master"
 snapshot = "46150257b3"
 exclude = []
+
+# Large legacy Delphi project, mostly in Brazilian Portuguese: identifiers, comments and commit subjects mix
+# Portuguese and English. Only Fontes/ is indexed, without third-party code: about 1,900 units.
+[[repo]]
+name = "acbr"
+language = "delphi"
+url = "https://github.com/frones/ACBr.git"
+branch = "master"
+snapshot = "322f667c7e"
+exclude = ["Exemplos/*", "Projetos/*", "Pacotes/*", "DLLs/*", "Testes/*", "Doctos/*", "Fontes/Terceiros/*", "Fontes/Imagens/*", "*.bat", "*.cmd"]

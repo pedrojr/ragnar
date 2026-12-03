@@ -54,9 +54,12 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 - Eventos de acesso ao grafo (`[events]`, extra `events`): o servidor MCP publica no NATS onde cada chamada leu o índice, uma mensagem por repositório em `ragnar.mcp.<repo>.<tool>`, sem o texto da consulta. Os servidores NATS do exemplo não pedem credenciais: mantenha-os privados. A publicação nunca trava uma chamada; com o NATS fora do ar, as mensagens são descartadas e contadas em `ragnar_events_total`. O Compose e o Kubernetes do exemplo sobem um servidor NATS com os eventos ligados.
 - Eventos de índice: `ragnar index`, `sync`, `remove` e `link` publicam `ragnar.index.<repo>` (e `ragnar.index` depois de um link) no NATS quando o índice já está gravado, com o commit e a posição do WAL. Chave nova `events.index_subject_prefix`. Veja [Eventos de índice](docs/pt-BR/mcp.md#eventos-de-índice).
 - [kg](kg/README.pt-BR.md), um serviço Rust que desenha o índice como um universo do conhecimento, faz piscar os lugares que cada consulta ao MCP leu, mostra nomes de arquivos e pastas conforme o zoom e grava as consultas num banco próprio com estatísticas das áreas mais lidas. A demonstração indexa o Online Boutique, um repositório por microsserviço.
+- ACBr no benchmark: um projeto Delphi legado grande, em português, com duas novas categorias curadas, `crosslang` (pergunta em inglês, código em português) e `mixed` (português com termos em inglês).
+- Um serviço Ollama no `benchmark/compose.yaml`, no perfil `summaries`, com contexto de 8192 tokens.
 
 ### Alterado
 
+- Um resumo de arquivo nos resultados cede o lugar ao melhor chunk de código do mesmo arquivo, quando a busca encontrou um. Antes, um resumo em primeiro lugar podia tirar dos resultados o código com a resposta: no serilog, as curadas resolvidas caíram de 50% para 36,4% com resumos ligados.
 - O `ragnar init` grava por padrão as regras de busca num bloco gerenciado do `AGENTS.md` e do `CLAUDE.md`, quando o projeto tem um. `--no-agent-notes` desliga; `--agents-md` continua aceito. Rodar de novo atualiza o bloco e troca a nota antiga, que era só anexada. O `ragnar doctor` avisa quando nenhum dos dois arquivos tem as regras.
 - O hook `SessionStart` do plugin também roda depois de `/clear`, de retomar a sessão e de uma compactação, e avisa o agente que o projeto está indexado e que a skill `search` escolhe a ferramenta. Um hook novo de `PreToolUse` acrescenta um lembrete de uma linha com as ferramentas do índice ao primeiro `Grep`, `Glob` ou busca no shell da sessão. Os dois só rodam em projetos com `.ragnar/config.toml` e nunca bloqueiam uma chamada.
 - A skill `search` começa com três perguntas que escolhem entre as ferramentas locais e o índice, cobre `grep`, `rg` e `find` no shell e diz como conferir um resultado de baixa confiança ou possivelmente desatualizado.
@@ -84,9 +87,15 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 - A versão do chunker mudou, então os índices são refeitos por inteiro na próxima execução. Chunks sem mudança mantêm os vetores.
 - Versão 0.2.0. As imagens do exemplo têm a tag `0.2.0`.
 - Quando o embedder não responde, o `search_code` no modo `hybrid` busca com as listas de palavras, símbolos e literais e avisa o agente de que a busca está degradada, em vez de falhar. `ragnar_search_degraded_total` conta essas buscas.
+- O braço de grep roteirizado do benchmark também descarta stopwords em português, então perguntas em português não fazem mais grep de palavras como `com` e `dos`.
+- O relatório e os READMEs do benchmark cobrem só a busca, em 9 projetos com o ACBr. A rodada com agente real de 14/11/2026, em código anterior, saiu dos resultados.
+- `benchmark/bench.py evaluate --repo` mantém as linhas dos outros repositórios.
+- A documentação não recomenda mais `retrieval.graph_weight` para fluxos entre arquivos: no benchmark, ele foi neutro ou pior.
+- O guia de resumos explica o tamanho de contexto e a fila de pedidos do Ollama.
 
 ### Corrigido
 
+- A consulta da lista do grafo (`retrieval.graph_weight`) calcula os vizinhos uma vez por busca. Antes, o planner refazia o cálculo para cada chunk, e uma busca no gin levava de 25 a 45 s.
 - A recuperação contextual envia ao modelo o texto que o indexador lê, com codificações legadas decodificadas e sem os dados de imagem dos forms. Antes, um arquivo cp1252 chegava ao modelo com caracteres de substituição.
 - Os modelos de CI em `example/ci/` fixam o Ragnar num commit, em `RAGNAR_REF`, em vez de instalá-lo do `main`.
 - A CLI não confia mais num `.rag/config.local.toml` ou `.rag/.env` rastreado pelo git. Um repositório pode commitá-los mesmo com o `.gitignore` citando os dois, e um clone podia então apontar os embeddings para outro servidor. Um `config.local.toml` rastreado segue as regras do `.ragnar/config.toml`, um `.env` rastreado não é carregado, e o `ragnar doctor` falha nos dois casos.

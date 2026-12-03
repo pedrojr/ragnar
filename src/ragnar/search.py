@@ -84,7 +84,7 @@ WITH seed AS (
     WHERE s.repo = seed.repo AND s.path = seed.path AND s.start_line BETWEEN seed.start_line AND seed.end_line
       AND NOT (e.repo = seed.repo AND e.path = seed.path)
     LIMIT 8) e
-), near AS (SELECT * FROM callee UNION ALL SELECT * FROM caller)
+), near AS MATERIALIZED (SELECT * FROM callee UNION ALL SELECT * FROM caller)
 SELECT c.id FROM near
 JOIN code_chunk c ON c.repo = near.repo AND c.path = near.path AND c.start_line <= near.line AND c.end_line >= near.line
 WHERE c.id <> ALL(%(ids)s) AND c.repo = ANY(%(repos)s) AND c.path LIKE %(prefix)s ESCAPE '\\'
@@ -282,6 +282,23 @@ def weigh_kinds(hits: list[dict], scores: dict[int, float], doc_weight: float) -
         return hits
     factor = {"doc": doc_weight}
     return sorted(hits, key=lambda h: (-scores.get(h["id"], 0.0) * factor.get(h["kind"], 1.0), h["id"]))
+
+
+def code_for_summaries(hits: list[dict]) -> list[dict]:
+    """A file summary ranks its file, but holds no code. When the same file has a code chunk further down the
+    candidates, that chunk takes the summary's place, because the evidence an agent cites is in the code. On the
+    benchmark, a summary in first place had taken the whole-chunk slot and hidden the answer."""
+    out, used = [], set()
+    for i, hit in enumerate(hits):
+        if hit["id"] in used:
+            continue
+        if hit["kind"] == "summary":
+            code = next((h for h in hits[i + 1:] if (h["repo"], h["path"]) == (hit["repo"], hit["path"])
+                         and h["kind"] != "summary" and h["id"] not in used), None)
+            hit = code or hit
+        used.add(hit["id"])
+        out.append(hit)
+    return out
 
 
 def _terms(text: str) -> set[str]:
@@ -553,7 +570,7 @@ class Pipeline:
         ids = sorted(scores, key=lambda i: (-scores[i], i))[: max(cfg.candidates, k)]
         rows = conn.execute(HITS_SQL, (ids,)).fetchall()
         by_id = {r[0]: dict(zip(HIT_COLUMNS, r)) for r in rows}
-        hits = weigh_kinds([by_id[i] for i in ids if i in by_id], scores, cfg.doc_weight)
+        hits = code_for_summaries(weigh_kinds([by_id[i] for i in ids if i in by_id], scores, cfg.doc_weight))
         self._ranked = ranked
         self.timing["sql"] = time.perf_counter() - t1
         return hits

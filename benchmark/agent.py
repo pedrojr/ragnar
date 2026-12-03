@@ -47,7 +47,7 @@ RAGNAR_TOOLS = ",".join(f"mcp__ragnar__{t}" for t in ("search_code", "find_symbo
                                                       "read_code", "list_repos", "call_graph", "trace_flow",
                                                       "find_table_usage", "repo_map"))
 SKIP_ENV = re.compile(r"^(CLAUDE|ANTHROPIC_BASE)")  # a child session must not inherit this one
-CATEGORIES = ("concept", "flow", "callers", "ptbr", "config", "form", "negative")
+CATEGORIES = ("concept", "flow", "callers", "ptbr", "crosslang", "mixed", "config", "form", "negative")
 
 
 def pick(questions: list[dict], count: int, split: str, categories: tuple[str, ...] = CATEGORIES) -> list[dict]:

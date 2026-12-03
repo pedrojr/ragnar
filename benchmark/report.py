@@ -18,11 +18,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from bench import ROOT, WORK, manifest  # noqa: E402
 
 LANGUAGE_NAMES = {"delphi": "Delphi", "java": "Java", "csharp": "C# / .NET", "go": "Go"}
-CATEGORIES = ("concept", "symbol", "callers", "flow", "config", "ptbr", "form")
+CATEGORIES = ("concept", "symbol", "callers", "flow", "config", "ptbr", "crosslang", "mixed", "form")
 OUTPUTS = {"en": "report.html", "pt-BR": "report.pt-BR.html"}
 TEXT = {
     "en": {
-        "categories": ("Concept", "Symbol", "Callers", "Cross-file flow", "Configuration", "Question in Portuguese", "Delphi form"),
+        "categories": ("Concept", "Symbol", "Callers", "Cross-file flow", "Configuration", "Question in Portuguese",
+                       "English question, Portuguese code", "Portuguese with English terms", "Delphi form"),
         "compare_head": ["Group", "Questions", "grep MRR", "Ragnar MRR", "grep solved", "Ragnar solved",
                          "grep tokens (median)", "Ragnar tokens (median)"],
         "problem": "Problem", "fix": "Fix", "evidence": "Evidence",
@@ -31,7 +32,7 @@ TEXT = {
                        "pairs. Mean difference of {delta} tokens, with a 95% interval from {lo} to {hi}. "
                        "The agent called Ragnar in {used} of {pairs} runs."),
         "agent_failed": " {failed} runs failed and were left out.",
-        "agent_title": "Real agent, before and after",
+        "agent_title": "Real agent, before and after", "agent_nav": "Real agent",
         "agent_intro": ("Claude Code answered the same holdout questions in both modes, in {pairs} pairs. An answer counts as correct "
                         "when it cites an expected file. The Ragnar mode still has Grep, Read and Glob: the agent chooses what to use."),
         "agent_checks": ("A question with no answer in the repository counts as correct when the agent says NOT FOUND: "
@@ -48,19 +49,20 @@ TEXT = {
         "negative": ("On the {n} questions with no answer in the repository, the median was {grep} tokens with grep and {ragnar} with "
                      "Ragnar. Ragnar does not say \"this does not exist\": it returns the closest snippets, and the agent has to "
                      "conclude that they do not answer."),
-        "headline_win": "Ragnar ranks the right file much higher than grep, but a real agent did not spend less",
+        "headline_win": "Ragnar ranks the right file much higher than grep, with a fraction of the tokens",
         "headline_loss": "Ragnar did not beat grep on the rank of the right file",
         "tile_context": "real agent context", "tile_context_sub": "against {value} without Ragnar",
-        "tile_tokens": "tokens per search", "tile_tokens_sub": "scripted arm",
+        "tile_tokens": "tokens per search (median)", "tile_tokens_sub": "against {value} for grep and reads",
         "tile_mrr": "MRR with Ragnar", "tile_mrr_sub": "against {value} for grep",
         "tile_solved": "questions solved", "tile_solved_sub": "against {value} for grep",
         "tile_holdout": "holdout questions", "tile_holdout_sub": "never read during tuning",
-        "verdict": "In search, Ragnar wins clearly: MRR {ragnar} against {grep} for grep, with a gain in all four languages, largest in {best}.",
+        "verdict": ("In search, Ragnar wins clearly: MRR {ragnar} against {grep} for grep, with a gain in all four languages, largest in "
+                    "{best}. One search put a median of {rtok} tokens in the context, against {gtok} for grep and the file reads."),
         "verdict_agent": (" With a real agent, answers were just as correct ({ragnar} with Ragnar and {grep} without it), in {turns} fewer "
-                          "turns. There were no savings: context {context} and cost was {cost} {direction}. On these small to medium "
-                          "projects, an agent with grep already solves almost everything."),
+                          "turns. There were no savings: context {context} and cost was {cost} {direction}. The agent ran only on the "
+                          "small to medium projects, where an agent with grep already solves almost everything."),
         "context_unproven": "showed no proven change", "context_changed": "changed", "higher": "higher", "lower": "lower",
-        "experiments_title": "Experiments behind the defaults", "experiments_intro": "Measured on the dev questions only.",
+        "experiments_title": "Experiments behind the defaults", "experiments_intro": "Measured on the dev questions, unless the result names other questions.",
         "experiments_head": ["Experiment", "Result", "Decision"],
         "secrets": ("<p>gitleaks flagged files in {n} of the {total} repositories ({names}). With the default <code>fail</code>, those "
                     "repositories would not index. The benchmark runs without the scan, and "
@@ -86,7 +88,7 @@ TEXT = {
     },
     "pt-BR": {
         "categories": ("Conceito", "Símbolo", "Quem chama", "Fluxo entre arquivos", "Configuração", "Pergunta em português",
-                       "Formulário Delphi"),
+                       "Pergunta em inglês, código em português", "Português com termos em inglês", "Formulário Delphi"),
         "compare_head": ["Grupo", "Perguntas", "MRR grep", "MRR Ragnar", "Resolvidas grep", "Resolvidas Ragnar",
                          "Tokens grep (mediana)", "Tokens Ragnar (mediana)"],
         "problem": "Problema", "fix": "Correção", "evidence": "Evidência",
@@ -95,7 +97,7 @@ TEXT = {
                        "{pairs} pares. Diferença média de {delta} tokens, com intervalo de 95% entre {lo} e {hi}. "
                        "O agente chamou o Ragnar em {used} de {pairs} execuções."),
         "agent_failed": " {failed} execuções falharam e ficaram de fora.",
-        "agent_title": "Agente real, antes e depois",
+        "agent_title": "Agente real, antes e depois", "agent_nav": "Agente real",
         "agent_intro": ("O Claude Code respondeu as mesmas perguntas do holdout nos dois modos, em {pairs} pares. Uma resposta conta como "
                         "certa quando cita um arquivo esperado. O modo com Ragnar ainda tem Grep, Read e Glob: o agente escolhe o que usar."),
         "agent_checks": ("Uma pergunta sem resposta no repositório conta como certa quando o agente diz NOT FOUND: "
@@ -111,19 +113,20 @@ TEXT = {
         "split_dev": "dev (guiou os ajustes)", "split_holdout": "holdout (nunca lido no ajuste)",
         "negative": ("Nas {n} perguntas sem resposta no repositório, a mediana foi de {grep} tokens com grep e {ragnar} com Ragnar. "
                      "O Ragnar não diz \"não existe\": devolve os trechos mais próximos, e cabe ao agente concluir que eles não respondem."),
-        "headline_win": "Ragnar acha o arquivo certo bem mais alto que o grep, mas um agente real não gastou menos",
+        "headline_win": "Ragnar acha o arquivo certo bem mais alto que o grep, com uma fração dos tokens",
         "headline_loss": "Ragnar não superou o grep em posição do arquivo certo",
         "tile_context": "contexto do agente real", "tile_context_sub": "contra {value} sem Ragnar",
-        "tile_tokens": "tokens por busca", "tile_tokens_sub": "braço roteirizado",
+        "tile_tokens": "tokens por busca (mediana)", "tile_tokens_sub": "contra {value} do grep com leituras",
         "tile_mrr": "MRR com Ragnar", "tile_mrr_sub": "contra {value} do grep",
         "tile_solved": "perguntas resolvidas", "tile_solved_sub": "contra {value} do grep",
         "tile_holdout": "perguntas no holdout", "tile_holdout_sub": "nunca lidas durante os ajustes",
-        "verdict": "Na busca, o Ragnar ganha com folga: MRR {ragnar} contra {grep} do grep, com ganho nas quatro linguagens, maior em {best}.",
+        "verdict": ("Na busca, o Ragnar ganha com folga: MRR {ragnar} contra {grep} do grep, com ganho nas quatro linguagens, maior em "
+                    "{best}. Uma busca colocou no contexto uma mediana de {rtok} tokens, contra {gtok} do grep com a leitura dos arquivos."),
         "verdict_agent": (" Com um agente real, as respostas acertaram igual ({ragnar} com Ragnar e {grep} sem ele), em {turns} menos turnos. "
-                          "Não houve economia: o contexto {context} e o custo ficou {cost} {direction}. Nestes projetos, de pequeno a "
-                          "médio porte, um agente com grep já resolve quase tudo."),
+                          "Não houve economia: o contexto {context} e o custo ficou {cost} {direction}. O agente rodou só nos projetos "
+                          "de pequeno a médio porte, onde um agente com grep já resolve quase tudo."),
         "context_unproven": "não mudou de forma comprovada", "context_changed": "mudou", "higher": "maior", "lower": "menor",
-        "experiments_title": "Experimentos que decidiram os padrões", "experiments_intro": "Medidos só nas perguntas dev.",
+        "experiments_title": "Experimentos que decidiram os padrões", "experiments_intro": "Medidos nas perguntas dev, a menos que o resultado cite outras perguntas.",
         "experiments_head": ["Experimento", "Resultado", "Decisão"],
         "secrets": ("<p>O gitleaks marcou arquivos em {n} dos {total} repositórios ({names}). Com o padrão <code>fail</code>, esses "
                     "repositórios não indexariam. O benchmark roda sem a varredura, e <code>index.secret_action = \"skip\"</code> agora "
@@ -432,7 +435,7 @@ def build(args: argparse.Namespace, lang: str) -> str:
     context_tile = (
         (thousands(median(agent_ragnar)), t("tile_context"), t("tile_context_sub").format(value=thousands(median(agent_grep))))
         if agent_ragnar and agent_grep else
-        (thousands(ragnar["tokens"]), t("tile_tokens"), t("tile_tokens_sub")))
+        (thousands(ragnar["tokens"]), t("tile_tokens"), t("tile_tokens_sub").format(value=thousands(grep["tokens"]))))
     hero = "".join(
         f'<div class="tile"><div class="big">{value}</div><div class="what">{esc(what)}</div><div class="sub">{esc(sub)}</div></div>'
         for value, what, sub in (
@@ -443,7 +446,8 @@ def build(args: argparse.Namespace, lang: str) -> str:
         ))
     by_language = {name: [r for r in holdout if r["language"] == name] for name in languages}
     best_language = max(by_language, key=lambda name: stats(by_language[name], "ragnar")["mrr"] - stats(by_language[name], "grep")["mrr"])
-    verdict = t("verdict").format(ragnar=num(ragnar["mrr"]), grep=num(grep["mrr"]), best=LANGUAGE_NAMES[best_language])
+    verdict = t("verdict").format(ragnar=num(ragnar["mrr"]), grep=num(grep["mrr"]), best=LANGUAGE_NAMES[best_language],
+                                  rtok=thousands(ragnar["tokens"]), gtok=thousands(grep["tokens"]))
     if agent_ragnar and agent_grep:
         by_grep = {r["id"]: r for r in finished if r["arm"] == "grep"}
         pairs_agent = [(by_grep[r["id"]], r) for r in finished if r["arm"] == "ragnar" and r["id"] in by_grep]
@@ -471,7 +475,7 @@ def build(args: argparse.Namespace, lang: str) -> str:
                          for e in entries)
     finished_at = datetime.fromtimestamp((WORK / args.final / "eval.json").stat().st_mtime)
     return (HEAD + BODY[lang] + FOOT).format(
-        lang=lang, title="Ragnar benchmark", headline=esc(headline), hero=hero, verdict=esc(verdict),
+        lang=lang, title="Ragnar benchmark", projects=len(entries), headline=esc(headline), hero=hero, verdict=esc(verdict),
         date=finished_at.strftime("%Y-%m-%d" if lang == "en" else "%d/%m/%Y"),
         gain=signed(gain[0]), lo=signed(gain[1]), hi=signed(gain[2]),
         solved_gain=signed(solved_gain[0]), solved_lo=signed(solved_gain[1]), solved_hi=signed(solved_gain[2]),
@@ -487,7 +491,8 @@ def build(args: argparse.Namespace, lang: str) -> str:
         evo_table=table(t("evolution_head"), evolution_lines),
         evo_mrr_a=num(v0_stats["mrr"]), evo_mrr_b=num(now_stats["mrr"]), evo_gain=signed(evolution_gain[0]),
         evo_lo=signed(evolution_gain[1]), evo_hi=signed(evolution_gain[2]), evo_n=len(paired),
-        agent=agent_section(agents), experiments=experiments_html, monorepo=monorepo_section(load(ROOT / "monorepo.json")),
+        agent=agent_section(agents), agent_nav=f'<a href="#agent">{t("agent_nav")}</a>' if agent_ragnar and agent_grep else "",
+        experiments=experiments_html, monorepo=monorepo_section(load(ROOT / "monorepo.json")),
         improvements=improvements_rows(extras.get("improvements", [])),
         limits=limits, next_steps=next_steps,
         index_table=table(t("index_head"), index_lines),
@@ -575,13 +580,13 @@ nav a {{ color: var(--ink2); }}
 BODY = {"en": """<p class="kicker"><a class="switch" href="report.pt-BR.html">Português</a>Ragnar benchmark · {date}</p>
 <h1>{headline}</h1>
 <p>{verdict}</p>
-<p>Comparison on 8 open source projects, in Delphi, Java, C# and Go. The main numbers come from questions kept out of all tuning.</p>
+<p>Comparison on {projects} open source projects, in Delphi, Java, C# and Go. The main numbers come from questions kept out of all tuning.</p>
 <div class="tiles">{hero}</div>
 <p>The MRR gain is <b>{gain}</b>, with a 95% interval from {lo} to {hi}. The gain in solved questions is {solved_gain}, from
 {solved_lo} to {solved_hi}. Recall@10 went from {recall_g} with grep to {recall_r} with Ragnar. MRR measures how high the first right file ranks:
 1 means first place. A question counts as solved only when the evidence for the answer reaches the context.</p>
 <nav>
-<a href="#language">By language</a><a href="#type">By question type</a><a href="#agent">Real agent</a><a href="#evolution">Before and after the improvements</a>
+<a href="#language">By language</a><a href="#type">By question type</a>{agent_nav}<a href="#evolution">Before and after the improvements</a>
 <a href="#improvements">Improvements</a><a href="#limits">Limits</a><a href="#method">Method</a>
 </nav>
 
@@ -648,13 +653,13 @@ for grep with reads, on a single database with the machine shared with other wor
 """, "pt-BR": """<p class="kicker"><a class="switch" href="report.html">English</a>Benchmark do Ragnar · {date}</p>
 <h1>{headline}</h1>
 <p>{verdict}</p>
-<p>Comparação em 8 projetos open source, em Delphi, Java, C# e Go. Os números principais vêm de perguntas que ficaram fora de todos os ajustes.</p>
+<p>Comparação em {projects} projetos open source, em Delphi, Java, C# e Go. Os números principais vêm de perguntas que ficaram fora de todos os ajustes.</p>
 <div class="tiles">{hero}</div>
 <p>O ganho de MRR é de <b>{gain}</b>, com intervalo de 95% entre {lo} e {hi}. O ganho em perguntas resolvidas é de {solved_gain}, entre
 {solved_lo} e {solved_hi}. Recall@10 foi de {recall_g} no grep para {recall_r} no Ragnar. MRR mede quão alto vem o primeiro arquivo certo:
 1 é primeiro lugar. Uma pergunta só conta como resolvida quando a evidência da resposta chega ao contexto.</p>
 <nav>
-<a href="#language">Por linguagem</a><a href="#type">Por tipo de pergunta</a><a href="#agent">Agente real</a><a href="#evolution">Antes e depois das melhorias</a>
+<a href="#language">Por linguagem</a><a href="#type">Por tipo de pergunta</a>{agent_nav}<a href="#evolution">Antes e depois das melhorias</a>
 <a href="#improvements">Melhorias</a><a href="#limits">Limites</a><a href="#method">Método</a>
 </nav>
 

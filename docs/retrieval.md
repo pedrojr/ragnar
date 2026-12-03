@@ -95,7 +95,7 @@ Contextual retrieval has the highest cost here, and it applies to every chunk in
 | Better top results, moderate cost | A reranker |
 | Vague questions | `query.strategy = "multi_query"` |
 | Legacy code with poor naming | `summaries.enabled = true` on a cheap model, then `retrieval.vector_weight = 1.5` |
-| Questions about flows across files | `retrieval.graph_weight = 0.5`, and the `trace_flow` and `call_graph` tools |
+| Questions about flows across files | The `trace_flow` and `call_graph` tools. In the benchmark, `retrieval.graph_weight` was neutral at 0.5 and worse at 1.0: a flow usually fails on the wrong chunk of the right file, which the graph does not fix |
 | Large monorepo of utility units | `retrieval.rank_normalization = 2` |
 
 Measure each change. Gains rarely add up.

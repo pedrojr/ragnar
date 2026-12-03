@@ -8,7 +8,14 @@
 
 Agents find code with greps and partial reads. That works when the words of the question appear in the code. Ragnar adds search by concept, exact symbols and callers, in a read-only index.
 
-In a [benchmark](benchmark/README.md) on 8 open source projects in Delphi, Java, C# and Go, the right file ranked much higher than with grep: MRR 0.67 against 0.36 on 350 questions kept out of all tuning. In real agent sessions, answers were just as correct in 22% fewer turns, but they did not cost fewer tokens. Those projects are small to medium. See the [report](benchmark/report.html).
+In a [benchmark](benchmark/README.md) on 9 open source projects in Delphi, Java, C# and Go, the right file ranked much higher than with grep, on questions kept out of all tuning:
+
+| Holdout questions | Questions | MRR grep | MRR Ragnar | Solved grep | Solved Ragnar | Tokens per question, grep | Tokens per search, Ragnar |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 small to medium projects | 350 | 0.36 | 0.70 | 60% | 83% | 56,221 | 2,254 |
+| ACBr, large legacy Delphi in Portuguese | 255 | 0.05 | 0.30 | 9% | 36% | 116,181 | 2,328 |
+
+MRR is how high the first right file ranks (1 is first place). A question is solved when the evidence for the answer reaches the context. Tokens are medians: for grep, its output plus the files read until the answer shows up. On every repository, one Ragnar search stayed between 2,000 and 2,400 tokens, while grep with reads went from 17,000 to 136,000. These numbers are for search without file summaries, the default. See the [report](benchmark/report.html).
 
 - Bounded results: each search returns a budgeted set of snippets with `path:line`, and references to what did not fit.
 - Better results: hybrid search understands both business concepts and exact symbol names.

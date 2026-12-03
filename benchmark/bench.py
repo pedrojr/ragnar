@@ -41,10 +41,13 @@ GREP_READS = 5  # files opened before giving up
 READ_MAX_LINES = 2000  # the default page of a file read
 READ_MAX_LINE_CHARS = 2000  # longer lines are cut by file reads
 GREP_MAX_LINE_CHARS = 500  # and a grep line is a hint, not a page of minified data
-GREP_ARM_VERSION = 3  # 3: Unicode words, with unaccented forms
+GREP_ARM_VERSION = 4  # 3: Unicode words, with unaccented forms; 4: Portuguese stopwords
 GREP_WORKERS = 8
+# An agent does not grep for "com" or "dos": the Portuguese questions drop their stopwords too
 STOPWORDS = set("""a an and are as at be but by can do does for from has have how i if in into is it its of on or that the
 their them there these this to under use used using was were what when where which who why will with would you your
+ao aos até com como da das de do dos e em entre essa esse esta este foi isso isto mais mas na nas no nos não o onde os ou
+para pela pelas pelo pelos por qual quais quando que se sem ser seu sua um uma ate nao
 """.split())
 
 
@@ -305,8 +308,10 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
     grep_cache_path.write_text(json.dumps(grep_cache), encoding="utf-8")
     out = WORK / args.label
     out.mkdir(parents=True, exist_ok=True)
-    name = args.out or "eval"
-    (out / f"{name}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=0), encoding="utf-8")
+    target = out / f"{args.out or 'eval'}.json"
+    if args.repo and target.exists():  # one repository at a time: the others keep their last rows
+        rows = [r for r in json.loads(target.read_text(encoding="utf-8")) if r["repo"] not in args.repo] + rows
+    target.write_text(json.dumps(rows, ensure_ascii=False, indent=0), encoding="utf-8")
     for p in problems:
         print("INVALID", p, file=sys.stderr)
     print_summary(rows)

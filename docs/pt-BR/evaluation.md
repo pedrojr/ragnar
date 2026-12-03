@@ -83,7 +83,7 @@ O `--labels` transforma uso em perguntas: uma busca seguida, em até dez minutos
 
 ## Benchmark público
 
-[`benchmark/`](../../benchmark/README.pt-BR.md) roda esta comparação em projetos open source fixados, com perguntas curadas e sessões reais de agente. O relatório fica em `benchmark/report.pt-BR.html`.
+[`benchmark/`](../../benchmark/README.pt-BR.md) roda esta comparação em projetos open source fixados, com perguntas curadas e sessões reais de agente. O relatório fica em `benchmark/report.pt-BR.html`. Na rodada de 02/12/2026, em 605 perguntas do holdout em 9 projetos, o Ragnar teve MRR 0,53 contra 0,23 do grep, e resolveu 63% das perguntas contra 39%. Cada busca usou uma mediana de 2.279 tokens, contra 85.569 do grep com leituras. Sem o ACBr, o maior projeto, o MRR foi 0,70 contra 0,36.
 
 ## Limites
 

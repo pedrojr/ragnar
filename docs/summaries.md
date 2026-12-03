@@ -2,7 +2,7 @@
 
 [Português (Brasil)](pt-BR/summaries.md)
 
-A file summary is a short paragraph a chat model writes about one code file, in the words the team uses for the business. For a Delphi unit full of `btnTrancarClick` and `TB_MATR`, the summary may read "suspends a student's enrollment for the term". Ragnar indexes that paragraph as one more chunk of kind `summary`, so a question asked in business words finds the file even when the code never uses those words.
+A file summary is a short paragraph a chat model writes about one code file, in the words the team uses for the business. For a Delphi unit full of `btnTrancarClick` and `TB_MATR`, the summary may read "suspends a student's enrollment for the term". Ragnar indexes that paragraph as one more chunk of kind `summary`, so a question asked in business words finds the file even when the code never uses those words. When a summary ranks a file and a chunk of that file's code is among the candidates, the search returns the code in the summary's place: the answer an agent cites is in the code.
 
 Summaries are off by default (`summaries.enabled = false`). This page shows how to turn them on with Ollama on your own machine or with Claude Haiku through the Anthropic API, how to leave folders out, and how to check the result.
 
@@ -179,6 +179,8 @@ All keys of `[summaries]`. Empty keys fall back to `[llm]`; see [Configuration](
 `temperature` and `max_tokens` come from `[llm]`. A call that times out leaves only that file without a summary, and the run goes on. The file gets its summary when it changes, or on the next `ragnar index --full`, which asks the model only for the files missing from the cache. After three failed calls in a row, Ragnar treats the model as down and stops the run. The index keeps the previous commit, the summaries written so far stay in the cache, and the next run picks up from there.
 
 When `summaries.provider` is set, the section stands alone: `url` and `model` never come from `[llm]`. This lets summaries run on Haiku while multi-query runs on Ollama, or the reverse.
+
+Two Ollama settings matter here. Ollama's context defaults to 4096 tokens, and a file of 12,000 characters plus the prompt can pass it: Ollama then cuts the start of the prompt without an error. Start Ollama with `OLLAMA_CONTEXT_LENGTH=8192`, or lower `max_chars`. Ollama also answers one request at a time on a CPU, so `concurrency` above 1 only queues calls, and the time a call waits in the queue counts against `timeout`. On the benchmark machine, a laptop CPU with no GPU, `qwen2.5:3b` read about 30 tokens per second: a 12,000-character file took close to two minutes. On the benchmark, summaries on four small and medium projects raised MRR from 0.622 to 0.631, a gain within the noise. No large project was measured, and that is where summaries may help most. A repository the size of ACBr, with 1,874 files to summarize, would take about 50 hours on that CPU: for a large repository, use a GPU or a hosted model.
 
 ## Clean the cache
 

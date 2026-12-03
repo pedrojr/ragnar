@@ -2,7 +2,7 @@
 
 [English](../summaries.md)
 
-Um resumo de arquivo é um parágrafo curto que um modelo de chat escreve sobre um arquivo de código, com as palavras que a equipe usa para falar do negócio. Para uma unit Delphi cheia de `btnTrancarClick` e `TB_MATR`, o resumo pode dizer "registra o trancamento da matrícula de um aluno no semestre". O Ragnar indexa esse parágrafo como mais um chunk, do tipo `summary`. Assim, uma pergunta feita em termos de negócio encontra o arquivo mesmo quando o código nunca usa essas palavras.
+Um resumo de arquivo é um parágrafo curto que um modelo de chat escreve sobre um arquivo de código, com as palavras que a equipe usa para falar do negócio. Para uma unit Delphi cheia de `btnTrancarClick` e `TB_MATR`, o resumo pode dizer "registra o trancamento da matrícula de um aluno no semestre". O Ragnar indexa esse parágrafo como mais um chunk, do tipo `summary`. Assim, uma pergunta feita em termos de negócio encontra o arquivo mesmo quando o código nunca usa essas palavras. Quando um resumo ranqueia um arquivo e um chunk do código desse arquivo está entre os candidatos, a busca devolve o código no lugar do resumo: a resposta que um agente cita está no código.
 
 Os resumos vêm desligados (`summaries.enabled = false`). Esta página mostra como ligá-los com o Ollama na sua máquina ou com o Claude Haiku pela API da Anthropic, como deixar pastas de fora e como conferir o resultado.
 
@@ -179,6 +179,8 @@ Todas as chaves de `[summaries]`. Chaves vazias usam o valor de `[llm]`; veja [C
 `temperature` e `max_tokens` vêm de `[llm]`. Uma chamada que estoura o tempo deixa sem resumo só aquele arquivo, e a execução continua. O arquivo ganha o resumo quando mudar, ou no próximo `ragnar index --full`, que pede ao modelo só os arquivos que faltam no cache. Depois de três chamadas seguidas com falha, o Ragnar considera o modelo fora do ar e para a execução. O índice fica no commit anterior, os resumos já feitos ficam no cache, e a próxima execução continua dali.
 
 Quando `summaries.provider` está definido, a seção fica independente: `url` e `model` nunca vêm de `[llm]`. Assim os resumos podem rodar no Haiku enquanto o multi-query roda no Ollama, ou o contrário.
+
+Duas configurações do Ollama importam aqui. O contexto do Ollama tem 4096 tokens por padrão, e um arquivo de 12.000 caracteres mais o prompt pode passar disso: o Ollama corta o começo do prompt sem dar erro. Inicie o Ollama com `OLLAMA_CONTEXT_LENGTH=8192`, ou reduza `max_chars`. O Ollama também atende um pedido por vez na CPU, então `concurrency` acima de 1 só enfileira chamadas, e o tempo de espera na fila conta no `timeout`. Na máquina do benchmark, a CPU de um notebook sem GPU, o `qwen2.5:3b` leu cerca de 30 tokens por segundo: um arquivo de 12.000 caracteres levou perto de dois minutos. No benchmark, os resumos em quatro projetos pequenos e médios subiram o MRR de 0,622 para 0,631, um ganho dentro do ruído. Nenhum projeto grande foi medido, e é neles que os resumos podem ajudar mais. Um repositório do tamanho do ACBr, com 1.874 arquivos para resumir, levaria cerca de 50 horas nessa CPU: para um repositório grande, use GPU ou um modelo hospedado.
 
 ## Limpar o cache
 

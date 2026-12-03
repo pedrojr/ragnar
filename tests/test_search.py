@@ -10,6 +10,7 @@ from ragnar.chunker import Chunk
 from ragnar.config import Contextual, Llm, RagnarError, Rerank, Retrieval, Summaries
 from ragnar.mcp_server import render_hits
 from ragnar.search import (
+    code_for_summaries,
     confidence,
     estimate_tokens,
     file_scores,
@@ -362,6 +363,14 @@ def test_doc_weight_lets_code_pass_an_overview_document():
     scores = {1: 0.05, 2: 0.04}
     assert [h["id"] for h in weigh_kinds(hits, scores, 1.0)] == [1, 2]
     assert [h["id"] for h in weigh_kinds(hits, scores, 0.5)] == [2, 1]
+
+
+def test_a_summary_gives_its_place_to_code_of_the_same_file():
+    hits = [{"id": 1, "kind": "summary", "repo": "r", "path": "a.pas"}, {"id": 2, "kind": "code", "repo": "r", "path": "b.pas"},
+            {"id": 3, "kind": "code", "repo": "r", "path": "a.pas"}, {"id": 4, "kind": "summary", "repo": "r", "path": "c.pas"},
+            {"id": 5, "kind": "code", "repo": "other", "path": "c.pas"}]
+    # a.pas keeps first place with its code; c.pas has code only in another repository, so its summary stays
+    assert [h["id"] for h in code_for_summaries(hits)] == [3, 2, 4, 5]
 
 
 def test_confidence_needs_two_lists_to_agree():

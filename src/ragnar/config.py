@@ -120,7 +120,7 @@ class Retrieval:
     max_chunks_per_file: int = 3  # 0 turns it off
     diversity: float = 0.0  # 0 = pure relevance, 1 = pure novelty (MMR)
     neighbor_chunks: int = 0  # adjacent chunks added around each hit
-    max_context_tokens: int = 2000  # 0 turns it off. In real agent sessions, 4000 cost more context than grep
+    max_context_tokens: int = 2000  # 0 turns it off. In real agent sessions, 4000 made the agent read more context
     reference_hits: int = 8  # hits that did not fit, returned as path and symbol only
     excerpts: bool = True  # hits after the first keep only the lines around the query words
 

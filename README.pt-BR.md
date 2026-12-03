@@ -8,7 +8,14 @@
 
 Agentes acham código com greps e leituras parciais. Isso funciona quando as palavras da pergunta aparecem no código. O Ragnar acrescenta busca por conceito, símbolos exatos e quem chama o quê, em um índice somente leitura.
 
-Em um [benchmark](benchmark/README.pt-BR.md) com 8 projetos open source em Delphi, Java, C# e Go, o arquivo certo apareceu bem mais alto que com grep: MRR 0,67 contra 0,36 em 350 perguntas mantidas fora de todo ajuste. Em sessões reais de agente, as respostas acertaram igual, com 22% menos turnos, mas não custaram menos tokens. Esses projetos são de pequeno a médio porte. Veja o [relatório](benchmark/report.pt-BR.html).
+Em um [benchmark](benchmark/README.pt-BR.md) com 9 projetos open source em Delphi, Java, C# e Go, o arquivo certo apareceu bem mais alto que com grep, em perguntas mantidas fora de todo ajuste:
+
+| Perguntas do holdout | Perguntas | MRR grep | MRR Ragnar | Resolvidas grep | Resolvidas Ragnar | Tokens por pergunta, grep | Tokens por busca, Ragnar |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 projetos de pequeno a médio porte | 350 | 0,36 | 0,70 | 60% | 83% | 56.221 | 2.254 |
+| ACBr, Delphi legado grande em português | 255 | 0,05 | 0,30 | 9% | 36% | 116.181 | 2.328 |
+
+MRR mede quão alto aparece o primeiro arquivo certo (1 é o primeiro lugar). Uma pergunta é resolvida quando a evidência da resposta chega ao contexto. Os tokens são medianas: no grep, a saída dele mais os arquivos lidos até a resposta aparecer. Em todos os repositórios, uma busca do Ragnar ficou entre 2.000 e 2.400 tokens, enquanto o grep com leituras foi de 17.000 a 136.000. Os números são da busca sem resumos de arquivo, o padrão. Veja o [relatório](benchmark/report.pt-BR.html).
 
 - Resultados limitados: cada busca devolve trechos dentro de um orçamento, com `path:linha`, e referências para o que não coube.
 - Resultados melhores: a busca híbrida entende conceitos de negócio e nomes exatos de símbolos.

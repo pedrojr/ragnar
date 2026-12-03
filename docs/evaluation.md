@@ -83,7 +83,7 @@ ragnar eval run --golden questions.jsonl ...
 
 ## Public benchmark
 
-[`benchmark/`](../benchmark/README.md) runs this comparison on pinned open source projects, with curated questions and real agent sessions. Its report is `benchmark/report.html`.
+[`benchmark/`](../benchmark/README.md) runs this comparison on pinned open source projects, with curated questions and real agent sessions. Its report is `benchmark/report.html`. In the 2026-12-02 round, on 605 holdout questions in 9 projects, Ragnar had MRR 0.53 against 0.23 for grep, and solved 63% of the questions against 39%. Each search used a median of 2,279 tokens, against 85,569 for grep with reads. Without ACBr, the largest project, MRR was 0.70 against 0.36.
 
 ## Limits
 

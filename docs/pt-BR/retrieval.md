@@ -95,7 +95,7 @@ A recuperação contextual é a técnica mais cara aqui, e vale para todo chunk 
 | Melhorar o topo, custo moderado | Um reranker |
 | Perguntas vagas | `query.strategy = "multi_query"` |
 | Legado com nomes ruins | `summaries.enabled = true` com um modelo barato, depois `retrieval.vector_weight = 1.5` |
-| Perguntas sobre fluxos entre arquivos | `retrieval.graph_weight = 0.5`, e as ferramentas `trace_flow` e `call_graph` |
+| Perguntas sobre fluxos entre arquivos | As ferramentas `trace_flow` e `call_graph`. No benchmark, `retrieval.graph_weight` foi neutro em 0.5 e pior em 1.0: um fluxo costuma falhar no trecho errado do arquivo certo, e o grafo não corrige isso |
 | Monorepo grande com units utilitárias | `retrieval.rank_normalization = 2` |
 
 Meça cada mudança. Ganhos raramente se somam.

@@ -1,81 +1,173 @@
 {
   "improvements": [
-    {"title": "Arquivos centrais entram no índice",
-     "problem": "max_file_kb = 300 tirava do índice, sem aviso, main.pas e dbconnection.pas do HeidiSQL e StringUtils.java do commons-lang: justamente os arquivos que mais mudam.",
-     "fix": "Limite padrão de 2 MB, e cada execução informa o que deixou de fora e por quê.",
-     "evidence": "HeidiSQL foi de 1.573 para 2.065 chunks, e 5 arquivos centrais voltaram ao índice."},
-    {"title": "Delphi que a gramática não lê",
-     "problem": "44 de 189 units davam erro de parse. dbconnection.pas perdia 43% das rotinas, e os chunks cortavam métodos ao meio.",
-     "fix": "Quando a gramática falha, uma varredura de rotinas e tipos define fronteiras de chunk e símbolos.",
-     "evidence": "HeidiSQL foi de 6.196 para 9.082 símbolos."},
-    {"title": "Pastas que pareciam saída de build",
-     "problem": "Pastas chamadas target, build ou Win32 eram ignoradas, mesmo com fontes reais: um pacote Java org/acme/target ou fontes Lazarus em win32/.",
-     "fix": "Essas pastas só contam como saída de build fora da raiz de fontes, e Win32 só junto de Debug ou Release.",
-     "evidence": "Coberto por testes de unidade com os caminhos reais."},
-    {"title": "Ranking lexical com raridade",
-     "problem": "Palavras como how, the e is pesavam tanto quanto circuit. Sem stemming, escaped não achava EscapeString.",
-     "fix": "Peso por raridade no estilo BM25, stopwords em inglês e português, stemming leve e peso para path e símbolo.",
-     "evidence": "Só lexical, em dev: MRR 0,65, contra 0,42 do grep."},
-    {"title": "Lista por arquivo inteiro",
-     "problem": "Um chunk raramente tem todas as palavras da pergunta. Em units gigantes, o grep ganhava por olhar o arquivo inteiro.",
-     "fix": "Os arquivos com mais peso da consulta entram na fusão pelo melhor chunk.",
-     "evidence": "A maior contribuição individual em dev: MRR de 0,59 para 0,65."},
-    {"title": "Referências no lugar de trechos cortados",
-     "problem": "O orçamento de tokens descartava resultados bons.",
-     "fix": "O que não cabe volta como path, linhas e símbolo.",
-     "evidence": "Recall@10 de 0,76 para 0,83 em dev, por cerca de 220 tokens."},
-    {"title": "Novas ferramentas MCP",
-     "problem": "Sem resposta para quem chama X, sem mapa de arquivos enormes e sem leitura de código fora do disco.",
-     "fix": "find_references, file_outline e read_code. find_symbol aceita TOrder.Cancel e casa parte do nome.",
-     "evidence": "Em dev, perguntas de quem chama caíram para cerca de 420 tokens."},
-    {"title": "O agente passou a usar o índice",
-     "problem": "Com a nota original de AGENTS.md, o agente real nunca chamou o Ragnar: 0 de 2 execuções medidas usaram o índice, mesmo com o servidor no ar.",
-     "fix": "Nota do projeto, instruções do servidor e descrição do search_code agora dizem quando começar pelo índice.",
-     "evidence": "33 de 34 execuções em dev chamaram o Ragnar após a mudança."},
-    {"title": "Orçamento padrão menor",
-     "problem": "Com 4.000 tokens por busca, o agente real gastava 37% mais contexto que com grep.",
-     "fix": "Padrão de 5 resultados em 2.000 tokens.",
-     "evidence": "Em dev, contexto mediano de 34,2 mil para 27,8 mil, contra 25,1 mil do grep."},
-    {"title": "Reindexação sem repagar embeddings",
-     "problem": "Qualquer mudança de configuração ou de chunker reprocessava todos os vetores. Em CPU, isso custa horas.",
-     "fix": "Vetores reaproveitados por hash do conteúdo, e textos enviados ao embedder por tamanho.",
-     "evidence": "Reindexar jsoup levou 84 s, contra 543 s do zero."},
-    {"title": "Segredos em fixtures",
-     "problem": "Um achado do gitleaks abortava o repositório inteiro.",
-     "fix": "index.secret_action = \"skip\" deixa só esses arquivos de fora. O padrão continua fail.",
-     "evidence": "3 dos 8 repositórios seriam abortados."},
-    {"title": "Chunks e erros",
-     "problem": "Chunks de até 96 mil caracteres, 293 de 608 chunks do Serilog sem símbolo, e 4xx do embedder sem mensagem clara.",
-     "fix": "Nós gigantes se dividem, chunks de arquivo inteiro citam declarações e namespace, e erros ficam claros.",
-     "evidence": "Serilog foi de 293 para 8 chunks sem símbolo, e o maior chunk do HeidiSQL de 17.330 para 2.778 caracteres."}
+    {
+      "title": "Arquivos centrais entram no índice",
+      "problem": "max_file_kb = 300 tirava do índice, sem aviso, main.pas e dbconnection.pas do HeidiSQL e StringUtils.java do commons-lang: justamente os arquivos que mais mudam.",
+      "fix": "Limite padrão de 2 MB, e cada execução informa o que deixou de fora e por quê.",
+      "evidence": "HeidiSQL foi de 1.573 para 2.065 chunks, e 5 arquivos centrais voltaram ao índice."
+    },
+    {
+      "title": "Delphi que a gramática não lê",
+      "problem": "44 de 189 units davam erro de parse. dbconnection.pas perdia 43% das rotinas, e os chunks cortavam métodos ao meio.",
+      "fix": "Quando a gramática falha, uma varredura de rotinas e tipos define fronteiras de chunk e símbolos.",
+      "evidence": "HeidiSQL foi de 6.196 para 9.082 símbolos."
+    },
+    {
+      "title": "Pastas que pareciam saída de build",
+      "problem": "Pastas chamadas target, build ou Win32 eram ignoradas, mesmo com fontes reais: um pacote Java org/acme/target ou fontes Lazarus em win32/.",
+      "fix": "Essas pastas só contam como saída de build fora da raiz de fontes, e Win32 só junto de Debug ou Release.",
+      "evidence": "Coberto por testes de unidade com os caminhos reais."
+    },
+    {
+      "title": "Ranking lexical com raridade",
+      "problem": "Palavras como how, the e is pesavam tanto quanto circuit. Sem stemming, escaped não achava EscapeString.",
+      "fix": "Peso por raridade no estilo BM25, stopwords em inglês e português, stemming leve e peso para path e símbolo.",
+      "evidence": "Só lexical, em dev: MRR 0,65, contra 0,42 do grep."
+    },
+    {
+      "title": "Lista por arquivo inteiro",
+      "problem": "Um chunk raramente tem todas as palavras da pergunta. Em units gigantes, o grep ganhava por olhar o arquivo inteiro.",
+      "fix": "Os arquivos com mais peso da consulta entram na fusão pelo melhor chunk.",
+      "evidence": "A maior contribuição individual em dev: MRR de 0,59 para 0,65."
+    },
+    {
+      "title": "Referências no lugar de trechos cortados",
+      "problem": "O orçamento de tokens descartava resultados bons.",
+      "fix": "O que não cabe volta como path, linhas e símbolo.",
+      "evidence": "Recall@10 de 0,76 para 0,83 em dev, por cerca de 220 tokens."
+    },
+    {
+      "title": "Novas ferramentas MCP",
+      "problem": "Sem resposta para quem chama X, sem mapa de arquivos enormes e sem leitura de código fora do disco.",
+      "fix": "find_references, file_outline e read_code. find_symbol aceita TOrder.Cancel e casa parte do nome.",
+      "evidence": "Em dev, perguntas de quem chama caíram para cerca de 420 tokens."
+    },
+    {
+      "title": "O agente passou a usar o índice",
+      "problem": "Com a nota original de AGENTS.md, o agente real nunca chamou o Ragnar: 0 de 2 execuções medidas usaram o índice, mesmo com o servidor no ar.",
+      "fix": "Nota do projeto, instruções do servidor e descrição do search_code agora dizem quando começar pelo índice.",
+      "evidence": "33 de 34 execuções em dev chamaram o Ragnar após a mudança."
+    },
+    {
+      "title": "Orçamento padrão menor",
+      "problem": "Com 4.000 tokens por busca, o agente real lia mais contexto do que precisava.",
+      "fix": "Padrão de 5 resultados em 2.000 tokens.",
+      "evidence": "Em dev, o contexto mediano do agente foi de 34,2 mil para 27,8 mil."
+    },
+    {
+      "title": "Reindexação sem repagar embeddings",
+      "problem": "Qualquer mudança de configuração ou de chunker reprocessava todos os vetores. Em CPU, isso custa horas.",
+      "fix": "Vetores reaproveitados por hash do conteúdo, e textos enviados ao embedder por tamanho.",
+      "evidence": "Reindexar jsoup levou 84 s, contra 543 s do zero."
+    },
+    {
+      "title": "Segredos em fixtures",
+      "problem": "Um achado do gitleaks abortava o repositório inteiro.",
+      "fix": "index.secret_action = \"skip\" deixa só esses arquivos de fora. O padrão continua fail.",
+      "evidence": "3 dos 8 repositórios seriam abortados."
+    },
+    {
+      "title": "Chunks e erros",
+      "problem": "Chunks de até 96 mil caracteres, 293 de 608 chunks do Serilog sem símbolo, e 4xx do embedder sem mensagem clara.",
+      "fix": "Nós gigantes se dividem, chunks de arquivo inteiro citam declarações e namespace, e erros ficam claros.",
+      "evidence": "Serilog foi de 293 para 8 chunks sem símbolo, e o maior chunk do HeidiSQL de 17.330 para 2.778 caracteres."
+    }
   ],
   "experiments": [
-    {"name": "Híbrido, só lexical, só vetorial", "result": "MRR 0,68, 0,65 e 0,66. Recall@10 0,83, 0,79 e 0,79.", "decision": "Híbrido segue padrão."},
-    {"name": "Pesos vetor e lexical em 1,5", "result": "MRR igual, entre 0,675 e 0,677.", "decision": "Pesos ficam em 1, sem ajuste fino sobre ruído."},
-    {"name": "Modelo jina-code, MiniLM, multilíngue", "result": "MRR 0,68, 0,64 e 0,57. Em português: 0,77, 0,31 e 0,38. MiniLM indexa cerca de 3 vezes mais rápido.", "decision": "jina-code segue padrão. MiniLM é a opção para CPU fraca."},
-    {"name": "Glossário PT para EN", "result": "Português de 0,77 para 0,80, em 5 perguntas.", "decision": "Descartado: não paga 150 linhas de vocabulário."},
-    {"name": "Penalidade para testes", "result": "MRR 0,652 com e sem.", "decision": "Removida."},
-    {"name": "Orçamento com agente real", "result": "Contexto mediano: 34,2 mil em 4.000; 27,8 mil em 2.000; 34,6 mil em 1.500; 32,7 mil em 1.000. Grep: 25,1 mil.", "decision": "2.000 é o novo padrão. Abaixo disso o agente compensa com grep."},
-    {"name": "Velocidade do embedding em CPU", "result": "Entre 2 e 2,6 chunks/s com 6, 10 ou 20 threads, e com até 5 processos.", "decision": "O gargalo é a máquina. Ordenar por tamanho e reaproveitar vetores foram os ganhos reais."}
+    {
+      "name": "Híbrido, só lexical, só vetorial",
+      "result": "MRR 0,68, 0,65 e 0,66. Recall@10 0,83, 0,79 e 0,79.",
+      "decision": "Híbrido segue padrão."
+    },
+    {
+      "name": "Pesos vetor e lexical em 1,5",
+      "result": "MRR igual, entre 0,675 e 0,677.",
+      "decision": "Pesos ficam em 1, sem ajuste fino sobre ruído."
+    },
+    {
+      "name": "Modelo jina-code, MiniLM, multilíngue",
+      "result": "MRR 0,68, 0,64 e 0,57. Em português: 0,77, 0,31 e 0,38. MiniLM indexa cerca de 3 vezes mais rápido.",
+      "decision": "jina-code segue padrão. MiniLM é a opção para CPU fraca."
+    },
+    {
+      "name": "Glossário PT para EN",
+      "result": "Português de 0,77 para 0,80, em 5 perguntas.",
+      "decision": "Descartado: não paga 150 linhas de vocabulário."
+    },
+    {
+      "name": "Penalidade para testes",
+      "result": "MRR 0,652 com e sem.",
+      "decision": "Removida."
+    },
+    {
+      "name": "Orçamento com agente real",
+      "result": "Contexto mediano: 34,2 mil em 4.000; 27,8 mil em 2.000; 34,6 mil em 1.500; 32,7 mil em 1.000.",
+      "decision": "2.000 é o novo padrão. Abaixo disso o agente compensa com grep."
+    },
+    {
+      "name": "Velocidade do embedding em CPU",
+      "result": "Entre 2 e 2,6 chunks/s com 6, 10 ou 20 threads, e com até 5 processos.",
+      "decision": "O gargalo é a máquina. Ordenar por tamanho e reaproveitar vetores foram os ganhos reais."
+    },
+    {
+      "name": "Siglas com minúsculas (NFe, ACBr) e prefixos Delphi T/F/I/E como palavras léxicas extras",
+      "result": "As 505 perguntas do ACBr: MRR de 0,304 para 0,312, intervalo de -0,003 a +0,018. Nas perguntas do histórico, 21 melhoraram e 29 pioraram.",
+      "decision": "Não adotado."
+    },
+    {
+      "name": "Penalidade para testes em 0,5 e 0,3, medida de novo",
+      "result": "MRR 0,713 sem ela, 0,708 e 0,705 com ela.",
+      "decision": "Continua fora."
+    },
+    {
+      "name": "Excerpts desligados, e orçamento de 3.000 tokens",
+      "result": "Resolvidas de 82,5% para 81,4% com trechos inteiros. Com 3.000 tokens, 83,4%, com 13% mais tokens.",
+      "decision": "Excerpts ligados, orçamento de 2.000."
+    },
+    {
+      "name": "Lista do grafo e comunidades de arquivos (GraphRAG)",
+      "result": "graph_weight 0,25 e 0,5 neutros, 1,0 pior. Comunidades Louvain: MRR -0,013, com 18 perguntas melhores e 76 piores.",
+      "decision": "Continua desligado. Perguntas de fluxo falham no trecho errado do arquivo certo, e um grafo não corrige isso."
+    },
+    {
+      "name": "Expansão da pergunta por um modelo local (qwen2.5:3b)",
+      "result": "Palavras-chave: MRR +0,011, com intervalo cruzando o zero. Multi-query -0,031, HyDE -0,012. No ACBr, nenhum ganho em inglês ou bilíngue.",
+      "decision": "Continua desligada."
+    },
+    {
+      "name": "Resumos de arquivo (qwen2.5:3b no Ollama)",
+      "result": "Quatro repositórios, 268 perguntas: MRR de 0,622 para 0,631, intervalo de -0,003 a +0,025, e resolvidas de 75,0% para 76,9%. 23 perguntas melhoraram e 22 pioraram. O serilog ganhou mais (0,560 para 0,585); gin, jsoup e polly quase não mudaram. Um resumo em primeiro lugar escondia o código com a resposta, então agora ele cede o lugar ao código do mesmo arquivo. O ACBr não foi medido: seus 1.874 arquivos levam cerca de 1 min 40 s cada nesta CPU, perto de 50 horas.",
+      "decision": "Desligados por padrão. O ganho é pequeno e o intervalo cruza o zero."
+    },
+    {
+      "name": "Ollama na CPU: pedidos em paralelo e uma segunda instância",
+      "result": "36 s por arquivo com 1 ou 4 pedidos em paralelo. Duas instâncias: 32 s.",
+      "decision": "Uma instância. O limite é a CPU."
+    }
   ],
   "limits": [
-    "A diferença de tokens dos braços roteirizados, 56 mil contra 2,2 mil, não vale para um agente real. Agentes usam grep com leituras parciais, e isso custa bem menos do que o modelo supõe. Para custo, confie na seção do agente real.",
-    "O agente acerta quase tudo nos dois modos nestes repositórios, que têm entre 100 e 500 arquivos indexados. Eles não mostram onde um índice deveria ajudar mais: bases grandes e várias bases ao mesmo tempo.",
-    "Em perguntas de fluxo entre arquivos e em português, o arquivo certo costuma vir, mas o trecho com a evidência nem sempre cabe em 2.000 tokens. Em fluxo, a evidência chegou ao contexto em 2 de 8 perguntas, contra 5 de 8 do grep. O agente ainda precisa ler o arquivo.",
-    "A regra de resposta certa do agente é simples: citar um arquivo esperado. Ela não avalia a qualidade da explicação.",
+    "Os tokens comparam o que cada braço põe no contexto em uma pergunta: a saída do grep mais os arquivos lidos até a resposta aparecer, contra o resultado de uma busca do Ragnar. Um agente pode ler arquivos em partes, e o braço roteirizado não modela isso.",
+    "Este relatório mede só a busca. Uma rodada antiga com agente real (14/11/2026, oito repositórios menores, código anterior a esta rodada) ficou de fora. O agente ainda precisa ser medido de novo com o código atual, inclusive no ACBr.",
+    "Em perguntas de fluxo entre arquivos e em português, o arquivo certo costuma vir, mas o trecho com a evidência nem sempre cabe em 2.000 tokens. Em fluxo, a evidência chegou ao contexto em 2 de 10 perguntas, contra 5 de 10 do grep. O agente ainda precisa ler o arquivo.",
     "As perguntas curadas foram escritas lendo o código, e isso favorece vocabulário próximo ao do projeto. As perguntas do histórico equilibram parte disso, mas favorecem arquivos que mudam muito.",
     "A resposta de quem chama usa find_references quando a pergunta traz o identificador. Numa pergunta em linguagem natural, o agente precisa descobrir esse nome antes.",
     "O Ragnar não sabe dizer que algo não existe: devolve o mais próximo.",
     "A comparação com a v0 cobre só 5 repositórios, porque indexar em CPU levou horas.",
     "Nas perguntas em português, a evidência chegou ao contexto em 4 de 17, contra 7 de 17 na rodada de 01/11 e 10 de 17 do grep. O arquivo certo ficou entre os 10 primeiros em 14 delas nas duas rodadas. Parte da queda vem de palavras de tela: \"tela\" também procura form e frm, então os formulários .dfm sobem e, numa pergunta do HeidiSQL, tiram a unit certa do top 10. A expansão fica porque ajuda bases Delphi grandes, onde a pergunta descreve a tela.",
-    "Com o agente real, o modo com Ragnar leu mais contexto do que na rodada de 01/11 (mediana de 41,8 mil tokens, antes 35,9 mil), contra 30,2 mil sem Ragnar. A diferença está na conferência: depois de buscar no Ragnar, o agente usou mais Grep (1,16 por pergunta, antes 0,56) e mais Read (0,58, antes 0,30). A causa não foi medida.",
     "Reranker, multi-query, HyDE e recuperação contextual não foram testados: exigem modelos que não rodaram aqui.",
-    "A v0 teve avaliação agregada visível durante o trabalho, mas nenhum ajuste usou resultados do holdout."
+    "A v0 teve avaliação agregada visível durante o trabalho, mas nenhum ajuste usou resultados do holdout.",
+    "O ACBr tem 255 das 605 perguntas do holdout, então puxa o MRR geral para baixo: 0,53 com ele, 0,70 sem ele, contra 0,23 e 0,36 do grep. Só no ACBr, o Ragnar tem MRR 0,30 e resolve 36%, contra 0,05 e 9% do grep.",
+    "A maioria das perguntas do ACBr são assuntos de commit em português, como \"Ajustes para calcular corretamente o valor liquido da nota ao ler o XML\". Muitas não citam o provedor nem a unit, então vários arquivos poderiam responder, e só um conta.",
+    "Perguntas em inglês sobre código em português são o caso mais fraco: MRR 0,03 em 4 perguntas do ACBr. Nem o modelo de embeddings nem a busca léxica ligam \"state registration\" a \"inscricao estadual\".",
+    "O braço do grep agora descarta stopwords em português (versão 4). Antes, perguntas em português também buscavam palavras como \"com\" e \"dos\", o que deixava o grep pior do que um agente seria.",
+    "Esta rodada reaproveitou os vetores de rodadas anteriores com o mesmo modelo e o mesmo chunker, e reindexou com o código atual. A tabela de indexação mostra os tempos dessas rodadas do zero: 14/11/2026 para os oito repositórios menores e 01/12/2026 para o ACBr.",
+    "No ACBr, a busca mediana levou 1,4 s, em um banco sem réplicas e com a CPU ocupada."
   ],
   "next": [
     "Repetir em um monorepo grande, com milhares de arquivos, onde grep e leitura custam mais.",
     "Medir sessões com edição de código, não só perguntas.",
-    "Testar um reranker local leve, porque o ganho restante está na ordem dos primeiros resultados.",
-    "Aumentar o conjunto de perguntas em português: 17 perguntas curadas não separam uma perda real de variação."
+    "Medir os resumos de arquivo no ACBr com GPU ou com o Haiku, já que a CPU de um notebook leva cerca de 50 horas.",
+    "Medir de novo o agente real com o código atual, nos nove repositórios.",
+    "Escolher o trecho certo dentro do arquivo certo: em perguntas de conceito, o arquivo certo vem primeiro na maioria das vezes, mas a evidência chega ao contexto em 40%."
   ]
 }
