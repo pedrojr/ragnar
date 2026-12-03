@@ -310,7 +310,8 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
     out.mkdir(parents=True, exist_ok=True)
     target = out / f"{args.out or 'eval'}.json"
     if args.repo and target.exists():  # one repository at a time: the others keep their last rows
-        rows = [r for r in json.loads(target.read_text(encoding="utf-8")) if r["repo"] not in args.repo] + rows
+        rows = [r for r in json.loads(target.read_text(encoding="utf-8"))
+                if r["repo"] not in args.repo or (args.split and r["split"] != args.split)] + rows
     target.write_text(json.dumps(rows, ensure_ascii=False, indent=0), encoding="utf-8")
     for p in problems:
         print("INVALID", p, file=sys.stderr)

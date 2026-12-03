@@ -59,7 +59,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
-- A file summary in the results gives its place to the best code chunk of the same file, when the search found one. Before, a summary in first place could push the code with the answer out of the results: on serilog, curated questions solved fell from 50% to 36.4% with summaries on.
+- A file summary in the results gives its place to the best code chunk of the same file, when the search found one. Before, a summary in first place could push the code with the answer out of the results. The confidence of the search still counts the lists that ranked the summary.
+- MCP tools return text only, with no output schema, and the server instructions are shorter: less definition text goes with each model turn.
 - `ragnar init` writes the search rules into a managed block in `AGENTS.md`, and in `CLAUDE.md` when the project has one, by default. `--no-agent-notes` turns it off; `--agents-md` still parses. A rerun updates the block and replaces the older appended note. `ragnar doctor` warns when neither file has the rules.
 - The plugin's `SessionStart` hook also runs after `/clear`, resume and compaction, and tells the agent that the project is indexed and that the `search` skill picks the tool. A new `PreToolUse` hook adds a one-line reminder of the index tools to the first `Grep`, `Glob` or shell search of a session. Both run only in projects with `.ragnar/config.toml` and never block a call.
 - The `search` skill starts with three questions that pick between local tools and the index, covers shell `grep`, `rg` and `find`, and says how to check a low-confidence or possibly stale hit.
@@ -73,7 +74,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The whole-file list ranks files by BM25 over chunk counts, with a length penalty. `retrieval.file_weight` defaults to 2.0 and `retrieval.rrf_k` to 30.
 - The secret scan reads forms as indexed, so image data no longer raises findings.
 - History questions drop ticket prefixes and commit types from their subjects.
-- `balanced` now returns 5 hits within 2,000 tokens, and `economy` 3 hits within 1,000: in real agent sessions, 4,000 tokens cost more context than grep.
+- `balanced` now returns 5 hits within 2,000 tokens, and `economy` 3 hits within 1,000: in real agent sessions, at 4,000 tokens the agent read more context than it needed.
 - The agent note and the MCP instructions tell agents when to start with the index. With the previous wording, agents kept using grep.
 - Reindexing reuses the vectors of unchanged chunks, and texts reach the embedder sorted by length.
 - Migration 005 rewrites `code_chunk`, which rebuilds the vector index. Expect it to take a while on large indexes, and give parallel builds enough shared memory.

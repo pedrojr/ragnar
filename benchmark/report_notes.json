@@ -52,7 +52,7 @@
       "title": "Smaller default budget",
       "problem": "At 4,000 tokens per search, the real agent read more context than it needed.",
       "fix": "A default of 5 hits within 2,000 tokens.",
-      "evidence": "On dev, the agent's median context went from 34.2k to 27.8k."
+      "evidence": "On dev, in agent runs of 2026-11 on older code, the agent's median context went from 34.2k to 27.8k."
     },
     {
       "title": "Reindexing without paying for embeddings again",
@@ -101,7 +101,7 @@
     },
     {
       "name": "Budget with a real agent",
-      "result": "Median context: 34.2k at 4,000; 27.8k at 2,000; 34.6k at 1,500; 32.7k at 1,000.",
+      "result": "Agent runs of 2026-11, on older code. Median context: 34.2k at 4,000; 27.8k at 2,000; 34.6k at 1,500; 32.7k at 1,000.",
       "decision": "2,000 is the new default. Below that, the agent compensates with grep."
     },
     {

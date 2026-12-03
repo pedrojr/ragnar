@@ -22,7 +22,8 @@ services:
   # File summaries on a local model, only with `--profile summaries`. Never run it while the embedder works:
   # both are CPU bound, and a summary waiting on the CPU hits its timeout. One instance is enough: on a 14-core
   # laptop, OLLAMA_NUM_PARALLEL=4 gave no gain and a second instance about 10%. The context fits a 12,000-character
-  # file (summaries.max_chars) with room for the answer; Ollama's default of 4096 tokens cuts long files.
+  # file (summaries.max_chars) with room for the answer; Ollama's default of 4096 tokens cuts long files. It takes
+  # port 11434: stop an Ollama installed on the host first.
   ollama:
     image: ollama/ollama:0.12.6
     profiles: [summaries]

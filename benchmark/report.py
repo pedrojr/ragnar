@@ -64,7 +64,7 @@ TEXT = {
         "context_unproven": "showed no proven change", "context_changed": "changed", "higher": "higher", "lower": "lower",
         "experiments_title": "Experiments behind the defaults", "experiments_intro": "Measured on the dev questions, unless the result names other questions.",
         "experiments_head": ["Experiment", "Result", "Decision"],
-        "secrets": ("<p>gitleaks flagged files in {n} of the {total} repositories ({names}). With the default <code>fail</code>, those "
+        "secrets": ("<p>gitleaks flagged files in {n} of the {total} repositories scanned ({names}). With the default <code>fail</code>, those "
                     "repositories would not index. The benchmark runs without the scan, and "
                     "<code>index.secret_action = \"skip\"</code> now covers this case in production.</p>"),
         "repo_line": '<li><b>{name}</b> ({language}), commit <code>{snapshot}</code></li>',
@@ -128,7 +128,7 @@ TEXT = {
         "context_unproven": "não mudou de forma comprovada", "context_changed": "mudou", "higher": "maior", "lower": "menor",
         "experiments_title": "Experimentos que decidiram os padrões", "experiments_intro": "Medidos nas perguntas dev, a menos que o resultado cite outras perguntas.",
         "experiments_head": ["Experimento", "Resultado", "Decisão"],
-        "secrets": ("<p>O gitleaks marcou arquivos em {n} dos {total} repositórios ({names}). Com o padrão <code>fail</code>, esses "
+        "secrets": ("<p>O gitleaks marcou arquivos em {n} dos {total} repositórios verificados ({names}). Com o padrão <code>fail</code>, esses "
                     "repositórios não indexariam. O benchmark roda sem a varredura, e <code>index.secret_action = \"skip\"</code> agora "
                     "cobre esse caso em produção.</p>"),
         "repo_line": '<li><b>{name}</b> ({language}), commit <code>{snapshot}</code></li>',
@@ -418,7 +418,7 @@ def build(args: argparse.Namespace, lang: str) -> str:
                                              ragnar=thousands(median(r["ragnar"]["tokens"] for r in negatives)))
 
     base_by_repo = {r["repo"]: r for r in base_index["repos"]}
-    index_lines = [[esc(r["repo"]), str(r["files"]), thousands(r["chunks"]), thousands(r["symbols"]), f'{r["seconds"]:.0f} s',
+    index_lines = [[esc(r["repo"]), thousands(r["files"]), thousands(r["chunks"]), thousands(r["symbols"]), f'{thousands(r["seconds"])} s',
                     num(r["chunks"] / max(r["seconds"], 0.1), 1),
                     thousands(base_by_repo[r["repo"]]["chunks"]) if r["repo"] in base_by_repo else "-",
                     thousands(base_by_repo[r["repo"]]["symbols"]) if r["repo"] in base_by_repo else "-"]
@@ -642,7 +642,7 @@ ranked by distinct terms, then the top five read in turn until the answer showed
 cannot always tell it has found the answer. <b>With Ragnar:</b> one <code>search_code</code> call, or the specific tool for symbol and
 caller questions.</p>
 <p>Curated questions have their file and evidence checked against the snapshot. History questions come from the subjects of commits after the snapshot.
-The split between dev and holdout is a hash of the question id. The final run started from an empty database, with no reused vectors.</p>
+The split between dev and holdout is a hash of the question id. The final round reindexed every repository with the current code, reusing vectors from earlier runs with the same model and chunker.</p>
 {split_table}
 <p>Final run: {chunks_total} chunks in {hours} CPU hours, database of {size} MB. Median latency of {latency} ms per search, against {grep_latency} ms
 for grep with reads, on a single database with the machine shared with other work: this is not a production figure.</p>
@@ -715,7 +715,7 @@ ordenados por termos distintos, depois os cinco primeiros lidos em sequência at
 nem sempre percebe que já achou. <b>Com Ragnar:</b> uma chamada de <code>search_code</code>, ou a ferramenta específica em perguntas de símbolo e de
 quem chama.</p>
 <p>As perguntas curadas têm arquivo e evidência conferidos contra o snapshot. As do histórico vêm do assunto dos commits posteriores ao snapshot.
-A divisão entre dev e holdout é um hash do id da pergunta. A rodada final partiu de um banco vazio, sem reaproveitar vetores.</p>
+A divisão entre dev e holdout é um hash do id da pergunta. A rodada final reindexou todos os repositórios com o código atual, reaproveitando vetores de rodadas anteriores com o mesmo modelo e o mesmo chunker.</p>
 {split_table}
 <p>Rodada final: {chunks_total} chunks em {hours} horas de CPU, banco com {size} MB. Latência mediana de {latency} ms por busca, contra {grep_latency} ms
 do grep com leituras, em um banco único e com a máquina dividida com outras tarefas: não é número de produção.</p>

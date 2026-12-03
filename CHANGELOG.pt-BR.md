@@ -59,7 +59,8 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 
 ### Alterado
 
-- Um resumo de arquivo nos resultados cede o lugar ao melhor chunk de código do mesmo arquivo, quando a busca encontrou um. Antes, um resumo em primeiro lugar podia tirar dos resultados o código com a resposta: no serilog, as curadas resolvidas caíram de 50% para 36,4% com resumos ligados.
+- Um resumo de arquivo nos resultados cede o lugar ao melhor chunk de código do mesmo arquivo, quando a busca encontrou um. Antes, um resumo em primeiro lugar podia tirar dos resultados o código com a resposta. A confiança da busca continua contando as listas que ranquearam o resumo.
+- As ferramentas MCP devolvem só texto, sem esquema de saída, e as instruções do servidor ficaram mais curtas: vai menos texto de definição a cada turno do modelo.
 - O `ragnar init` grava por padrão as regras de busca num bloco gerenciado do `AGENTS.md` e do `CLAUDE.md`, quando o projeto tem um. `--no-agent-notes` desliga; `--agents-md` continua aceito. Rodar de novo atualiza o bloco e troca a nota antiga, que era só anexada. O `ragnar doctor` avisa quando nenhum dos dois arquivos tem as regras.
 - O hook `SessionStart` do plugin também roda depois de `/clear`, de retomar a sessão e de uma compactação, e avisa o agente que o projeto está indexado e que a skill `search` escolhe a ferramenta. Um hook novo de `PreToolUse` acrescenta um lembrete de uma linha com as ferramentas do índice ao primeiro `Grep`, `Glob` ou busca no shell da sessão. Os dois só rodam em projetos com `.ragnar/config.toml` e nunca bloqueiam uma chamada.
 - A skill `search` começa com três perguntas que escolhem entre as ferramentas locais e o índice, cobre `grep`, `rg` e `find` no shell e diz como conferir um resultado de baixa confiança ou possivelmente desatualizado.
@@ -73,7 +74,7 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 - A lista por arquivo ordena os arquivos por BM25 sobre a contagem de chunks, com penalidade de tamanho. `retrieval.file_weight` passa a valer 2.0, e `retrieval.rrf_k`, 30.
 - A varredura de segredos lê os formulários como indexados, então dados de imagem não geram mais achados.
 - Perguntas do histórico tiram prefixos de ticket e tipos de commit dos assuntos.
-- `balanced` agora devolve 5 resultados em 2.000 tokens, e `economy`, 3 em 1.000: em sessões reais de agente, 4.000 tokens custaram mais contexto que o grep.
+- `balanced` agora devolve 5 resultados em 2.000 tokens, e `economy`, 3 em 1.000: em sessões reais de agente, com 4.000 tokens o agente lia mais contexto do que precisava.
 - A nota do agente e as instruções do MCP dizem quando começar pelo índice. Com o texto anterior, os agentes continuavam no grep.
 - A reindexação reaproveita os vetores de chunks sem mudança, e os textos chegam ao embedder ordenados por tamanho.
 - A migração 005 reescreve `code_chunk`, o que reconstrói o índice vetorial. Espere alguma demora em índices grandes e garanta memória compartilhada para builds paralelos.

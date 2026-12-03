@@ -52,7 +52,7 @@
       "title": "Orçamento padrão menor",
       "problem": "Com 4.000 tokens por busca, o agente real lia mais contexto do que precisava.",
       "fix": "Padrão de 5 resultados em 2.000 tokens.",
-      "evidence": "Em dev, o contexto mediano do agente foi de 34,2 mil para 27,8 mil."
+      "evidence": "Em dev, nas rodadas do agente de 11/2026 em código anterior, o contexto mediano do agente foi de 34,2 mil para 27,8 mil."
     },
     {
       "title": "Reindexação sem repagar embeddings",
@@ -101,7 +101,7 @@
     },
     {
       "name": "Orçamento com agente real",
-      "result": "Contexto mediano: 34,2 mil em 4.000; 27,8 mil em 2.000; 34,6 mil em 1.500; 32,7 mil em 1.000.",
+      "result": "Rodadas do agente de 11/2026, em código anterior. Contexto mediano: 34,2 mil em 4.000; 27,8 mil em 2.000; 34,6 mil em 1.500; 32,7 mil em 1.000.",
       "decision": "2.000 é o novo padrão. Abaixo disso o agente compensa com grep."
     },
     {

@@ -285,3 +285,34 @@ def test_the_error_callback_is_quiet_before_the_first_connection(capsys):
     asyncio.run(sink._on_error(OSError("refused")))
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "OSError refused" in err
+
+
+def test_stopping_while_the_broker_reconnects_does_not_raise(monkeypatch):
+    import asyncio
+    import queue
+    import threading
+
+    nats = pytest.importorskip("nats")
+
+    class Reconnecting:
+        is_closed, closed = False, False
+
+        async def drain(self):
+            raise nats.errors.ConnectionReconnectingError
+
+        async def close(self):
+            self.closed = True
+
+    conn = Reconnecting()
+
+    async def connect(**_):
+        return conn
+
+    monkeypatch.setattr(nats, "connect", connect)
+    sink = NatsSink.__new__(NatsSink)  # no thread: _main runs here
+    sink.cfg, sink.name, sink.auth = Events(provider="nats", url="nats://127.0.0.1:1"), "test", {}
+    sink.queue, sink.stopping, sink.connected = queue.Queue(), threading.Event(), threading.Event()
+    sink.stopping.set()
+    sink.stopping.is_set = lambda: sink.connected.is_set()  # stop only once connected, as at shutdown
+    asyncio.run(sink._main())
+    assert conn.closed

@@ -24,7 +24,7 @@ O `agent.py` acrescenta uma terceira medida: o Claude Code responde uma amostra 
 | Curadas | `questions/curated/` | Escritas lendo o código. Cada uma tem um arquivo esperado e uma evidência, expressão regular conferida contra o snapshot |
 | Histórico | `questions/history/` | O assunto de um commit posterior ao snapshot e os arquivos que ele alterou |
 
-As curadas cobrem conceitos, símbolos, quem chama, fluxos entre arquivos, configuração, perguntas em português sobre código em inglês, formulários Delphi e perguntas sem resposta no repositório.
+As curadas cobrem conceitos, símbolos, quem chama, fluxos entre arquivos, configuração, perguntas em português sobre código em inglês, perguntas em inglês sobre código em português (`crosslang`), português com termos em inglês (`mixed`), formulários Delphi e perguntas sem resposta no repositório.
 
 **As perguntas se dividem em `dev` e `holdout` por um hash do id.** As falhas de `dev` guiaram as correções. O `holdout` fica sem leitura até o relatório final, então o ajuste não consegue inflá-lo.
 

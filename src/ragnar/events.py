@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import contextlib
 import json
 import os
 import queue
@@ -225,7 +226,11 @@ class NatsSink:
                 item = self.queue.get_nowait()
             except queue.Empty:
                 if self.stopping.is_set():
-                    await nc.drain()
+                    try:
+                        await nc.drain()
+                    except Exception:  # noqa: BLE001 - reconnecting or closed: the buffered messages are lost, uncounted
+                        with contextlib.suppress(Exception):
+                            await nc.close()
                     return
                 await asyncio.sleep(0.05)
                 continue

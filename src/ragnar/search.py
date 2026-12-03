@@ -295,7 +295,8 @@ def code_for_summaries(hits: list[dict]) -> list[dict]:
         if hit["kind"] == "summary":
             code = next((h for h in hits[i + 1:] if (h["repo"], h["path"]) == (hit["repo"], hit["path"])
                          and h["kind"] != "summary" and h["id"] not in used), None)
-            hit = code or hit
+            if code:  # the lists ranked the summary: confidence reads its id too
+                hit = {**code, "ranked_as": hit["id"]}
         used.add(hit["id"])
         out.append(hit)
     return out
@@ -603,7 +604,10 @@ class Pipeline:
         if cfg.excerpts:  # the best hit stays whole: it is the one most likely to be read in full
             terms = query_terms(query)
             hits = [hit if i == 0 else focus(hit, terms) for i, hit in enumerate(hits)]
-        self.confidence = confidence(ranked, hits[0]["id"]) if hits else "none"
+        self.confidence = "none"
+        if hits:
+            tops = {hits[0]["id"], hits[0].get("ranked_as", hits[0]["id"])}
+            self.confidence = "high" if any(confidence(ranked, top) == "high" for top in tops) else "low"
         kept = fit_budget(hits, cfg.max_context_tokens)
         hits = references([*hits, *ranked_hits], kept, len(kept) + cfg.reference_hits)
         return hits, self.timing

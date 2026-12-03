@@ -370,7 +370,9 @@ def test_a_summary_gives_its_place_to_code_of_the_same_file():
             {"id": 3, "kind": "code", "repo": "r", "path": "a.pas"}, {"id": 4, "kind": "summary", "repo": "r", "path": "c.pas"},
             {"id": 5, "kind": "code", "repo": "other", "path": "c.pas"}]
     # a.pas keeps first place with its code; c.pas has code only in another repository, so its summary stays
-    assert [h["id"] for h in code_for_summaries(hits)] == [3, 2, 4, 5]
+    out = code_for_summaries(hits)
+    assert [h["id"] for h in out] == [3, 2, 4, 5]
+    assert out[0]["ranked_as"] == 1 and "ranked_as" not in hits[2]  # confidence still sees the summary's lists
 
 
 def test_confidence_needs_two_lists_to_agree():

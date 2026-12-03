@@ -24,7 +24,7 @@ Every question runs twice on the same snapshot.
 | Curated | `questions/curated/` | Written by reading the code. Each has an expected file and evidence, a regular expression checked against the snapshot |
 | History | `questions/history/` | The subject of a commit after the snapshot, and the files it changed |
 
-Curated questions cover concepts, symbols, callers, cross-file flows, configuration, Portuguese questions about English code, Delphi forms, and questions with no answer in the repository.
+Curated questions cover concepts, symbols, callers, cross-file flows, configuration, Portuguese questions about English code, English questions about Portuguese code (`crosslang`), Portuguese with English terms (`mixed`), Delphi forms, and questions with no answer in the repository.
 
 **Questions split into `dev` and `holdout` by a hash of their id.** Failures of `dev` guided the fixes. `holdout` stays unread until the final report, so tuning cannot inflate it.
 
