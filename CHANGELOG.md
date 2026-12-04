@@ -6,6 +6,47 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
+### Added
+
+- Index events: `ragnar index`, `sync`, `remove` and `link` publish `ragnar.index.<repo>` (and `ragnar.index` after a link) on NATS once the index is committed, with the commit and the WAL position. New key `events.index_subject_prefix`. See [Index events](docs/mcp.md#index-events).
+- [kg](kg/README.md), a Rust service that draws the index as a universe of knowledge, blinks the places each MCP call read, names files and folders as you zoom in, and records the calls in its own database with statistics of the most read areas. The demo indexes Online Boutique, one repository per microservice.
+- ACBr in the benchmark: a large legacy Delphi project in Portuguese, with two new curated categories, `crosslang` (English question, Portuguese code) and `mixed` (Portuguese with English terms).
+- An Ollama service in `benchmark/compose.yaml`, under the `summaries` profile, with an 8192-token context.
+
+### Changed
+
+- A file summary in the results gives its place to the best code chunk of the same file, when the search found one. Before, a summary in first place could push the code with the answer out of the results. The confidence of the search still counts the lists that ranked the summary.
+- MCP tools return text only, with no output schema, and the server instructions are shorter: less definition text goes with each model turn.
+- When the embedder does not answer, `search_code` in `hybrid` mode searches with the word, symbol and literal lists and tells the agent the search is degraded, instead of failing. `ragnar_search_degraded_total` counts these searches.
+- The scripted grep arm of the benchmark drops Portuguese stopwords too, so Portuguese questions no longer grep for words such as `com` and `dos`.
+- The benchmark report and READMEs cover search only, on 9 projects with ACBr. The 2026-11-14 real-agent run, on older code, is no longer in the results.
+- `benchmark/bench.py evaluate --repo` keeps the rows of the other repositories.
+- The documentation no longer recommends `retrieval.graph_weight` for cross-file flows: it was neutral or worse in the benchmark.
+- The summaries guide explains Ollama's context length and request queue.
+- Version 0.3.0. The example images are tagged `0.3.0`.
+
+### Fixed
+
+- The graph list query (`retrieval.graph_weight`) computes its neighbor set once per search. Before, the planner ran it again for every chunk, and a search on gin took 25 to 45 s.
+
+## [0.2.0] - 2026-11-18
+
+### Added
+
+- Code graph edges between repositories (kind `xref`, migration 010): a routine that names a declaration of another indexed repository, in the same language family, is linked to it. `call_graph`, `find_references`, `trace_flow`, `repo_map` and the graph list of `search_code` follow these edges within the repositories the token may read. Each indexing run links its repository and then rescans, in the others, only the files that hold names that appeared or left; `ragnar sync` does the others once per pass. An edge whose declaration is in a repository the token cannot read is not shown. After upgrading, run `ragnar link` once: repositories that do not change are not linked until then.
+- `ragnar gc` removes unused cached summaries, embedding checkpoints of runs that never resumed, and cross-repository names of repositories no longer indexed. Rows younger than `--older-than` (7 days) stay.
+- `ragnar remove <repo>` takes a repository out of the index, and the other repositories' edges to it with it. `--dry-run` only counts.
+- ACL globs: `"repos": ["billing-*"]` allows every repository whose name matches, including ones indexed later.
+- Graph access events (`[events]`, extra `events`): the MCP server publishes to NATS where each tool call read the index, one message per repository on `ragnar.mcp.<repo>.<tool>`, without the query text. The NATS servers of the example take no credentials: keep them private. Publishing never blocks a call; when NATS is down, messages are dropped and counted in `ragnar_events_total`. The example Compose and Kubernetes run a NATS server with events on.
+
+### Changed
+
+- Version 0.2.0. The example images are tagged `0.2.0`.
+
+## [0.1.0] - 2026-11-17
+
 ### Added
 
 - Claude Code plugin at the repository root, with the `ragnarize`, `search`, `index`, `evaluate`, `tune`, `maintain` and `infra` skills.
@@ -47,20 +88,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `RAGNAR_STATEMENT_TIMEOUT` (default `30s`) caps each query of the MCP server, and its connections are read-only in the session as well as in the role.
 - `RAGNAR_LOCAL_EMBED_MODEL` names the model baked into the example's embedder, apart from the model searches use.
 - Agent runs in `benchmark/agent.py` include the questions with no answer in the repository, where the agent must answer NOT FOUND, and count invented citations: a cited file or line that does not exist at the snapshot. `--rescore` scores saved answers again without model calls, and `--category` and `--split all` pick the questions.
-- Code graph edges between repositories (kind `xref`, migration 010): a routine that names a declaration of another indexed repository, in the same language family, is linked to it. `call_graph`, `find_references`, `trace_flow`, `repo_map` and the graph list of `search_code` follow these edges within the repositories the token may read. Each indexing run links its repository and then rescans, in the others, only the files that hold names that appeared or left; `ragnar sync` does the others once per pass. An edge whose declaration is in a repository the token cannot read is not shown. After upgrading, run `ragnar link` once: repositories that do not change are not linked until then.
-- `ragnar gc` removes unused cached summaries, embedding checkpoints of runs that never resumed, and cross-repository names of repositories no longer indexed. Rows younger than `--older-than` (7 days) stay.
-- `ragnar remove <repo>` takes a repository out of the index, and the other repositories' edges to it with it. `--dry-run` only counts.
-- ACL globs: `"repos": ["billing-*"]` allows every repository whose name matches, including ones indexed later.
-- Graph access events (`[events]`, extra `events`): the MCP server publishes to NATS where each tool call read the index, one message per repository on `ragnar.mcp.<repo>.<tool>`, without the query text. The NATS servers of the example take no credentials: keep them private. Publishing never blocks a call; when NATS is down, messages are dropped and counted in `ragnar_events_total`. The example Compose and Kubernetes run a NATS server with events on.
-- Index events: `ragnar index`, `sync`, `remove` and `link` publish `ragnar.index.<repo>` (and `ragnar.index` after a link) on NATS once the index is committed, with the commit and the WAL position. New key `events.index_subject_prefix`. See [Index events](docs/mcp.md#index-events).
-- [kg](kg/README.md), a Rust service that draws the index as a universe of knowledge, blinks the places each MCP call read, names files and folders as you zoom in, and records the calls in its own database with statistics of the most read areas. The demo indexes Online Boutique, one repository per microservice.
-- ACBr in the benchmark: a large legacy Delphi project in Portuguese, with two new curated categories, `crosslang` (English question, Portuguese code) and `mixed` (Portuguese with English terms).
-- An Ollama service in `benchmark/compose.yaml`, under the `summaries` profile, with an 8192-token context.
 
 ### Changed
 
-- A file summary in the results gives its place to the best code chunk of the same file, when the search found one. Before, a summary in first place could push the code with the answer out of the results. The confidence of the search still counts the lists that ranked the summary.
-- MCP tools return text only, with no output schema, and the server instructions are shorter: less definition text goes with each model turn.
 - `ragnar init` writes the search rules into a managed block in `AGENTS.md`, and in `CLAUDE.md` when the project has one, by default. `--no-agent-notes` turns it off; `--agents-md` still parses. A rerun updates the block and replaces the older appended note. `ragnar doctor` warns when neither file has the rules.
 - The plugin's `SessionStart` hook also runs after `/clear`, resume and compaction, and tells the agent that the project is indexed and that the `search` skill picks the tool. A new `PreToolUse` hook adds a one-line reminder of the index tools to the first `Grep`, `Glob` or shell search of a session. Both run only in projects with `.ragnar/config.toml` and never block a call.
 - The `search` skill starts with three questions that pick between local tools and the index, covers shell `grep`, `rg` and `find`, and says how to check a low-confidence or possibly stale hit.
@@ -86,17 +116,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - History questions skip commit messages that say nothing, and drop from their answers the files changed by more than 5% of the commits. The benchmark also reports whether any right file is in the top 10 (`hit10`) and records the confidence of each search.
 - **Breaking:** run inside a project, the CLI ignores `url`, `api_key_env` and `provider` in the committed `.ragnar/config.toml`, plus `index.secret_scan` and `index.secret_action`, and warns about them. A cloned repository could point embeddings at its own server with any key variable, or turn the secret scan off. Move those keys to `.rag/config.local.toml`; a file named by `RAGNAR_CONFIG` is still read in full.
 - The chunker version changed, so indexes rebuild in full on the next run. Unchanged chunks keep their vectors.
-- Version 0.2.0. The example images are tagged `0.2.0`.
-- When the embedder does not answer, `search_code` in `hybrid` mode searches with the word, symbol and literal lists and tells the agent the search is degraded, instead of failing. `ragnar_search_degraded_total` counts these searches.
-- The scripted grep arm of the benchmark drops Portuguese stopwords too, so Portuguese questions no longer grep for words such as `com` and `dos`.
-- The benchmark report and READMEs cover search only, on 9 projects with ACBr. The 2026-11-14 real-agent run, on older code, is no longer in the results.
-- `benchmark/bench.py evaluate --repo` keeps the rows of the other repositories.
-- The documentation no longer recommends `retrieval.graph_weight` for cross-file flows: it was neutral or worse in the benchmark.
-- The summaries guide explains Ollama's context length and request queue.
 
 ### Fixed
 
-- The graph list query (`retrieval.graph_weight`) computes its neighbor set once per search. Before, the planner ran it again for every chunk, and a search on gin took 25 to 45 s.
 - Contextual retrieval sends the model the text the indexer reads: legacy encodings decoded and form image data left out. A cp1252 file used to reach the model with replacement characters.
 - The CI templates in `example/ci/` pin Ragnar to a commit in `RAGNAR_REF` instead of installing it from `main`.
 - The CLI no longer trusts a `.rag/config.local.toml` or `.rag/.env` that git tracks. A repository can commit them even though `.gitignore` names them, and a clone could then point embeddings at another server. A tracked `config.local.toml` gets the rules of `.ragnar/config.toml`, a tracked `.env` is not loaded, and `ragnar doctor` fails on either.
