@@ -513,7 +513,7 @@ def load_settings(root: str | Path | None = None, overrides: list[str] | None = 
     layers.append(extra)
 
     preset = next((layer["project"]["preset"] for layer in reversed(layers)
-                   if "preset" in layer.get("project", {})), "balanced")
+                   if isinstance(layer.get("project"), dict) and "preset" in layer["project"]), "balanced")
     if preset not in PRESETS:
         raise RagnarError(f"project.preset must be one of {', '.join(PRESETS)}, got {preset!r}")
     merged: dict[str, dict[str, Any]] = {}

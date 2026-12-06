@@ -61,6 +61,7 @@ def test_explicit_config_path(tmp_path):
     ("[contextual]\nenabled = true\n", "require llm.url"),
     ("[index]\nwindow_lines = 5\nwindow_overlap = 5\n", "window_overlap"),
     ("[project]\npreset = 'turbo'\n", "project.preset must be one of"),
+    ("project = 'preset'\n", r"\[project\] must be a section"),
     ("[retrieval\n", "invalid TOML"),
 ])
 def test_invalid_settings_explain_the_problem(tmp_path, text, message):

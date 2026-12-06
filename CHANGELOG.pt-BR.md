@@ -6,6 +6,11 @@ Todas as mudanças relevantes ficam registradas aqui. O formato segue o [Keep a 
 
 ## [Unreleased]
 
+### Corrigido
+
+- Uma chave `project` que é texto em vez de tabela num arquivo de configuração para com um erro claro, não com um `TypeError` do Python.
+- O `ragnar smoke` mostra a linha do próprio repositório no `list_repos`, não a primeira da lista.
+
 ## [0.3.0] - 2026-12-03
 
 ### Adicionado

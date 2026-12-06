@@ -6,6 +6,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- A `project` key that is text instead of a table in a config file stops with a clear error, not a Python `TypeError`.
+- `ragnar smoke` shows the repository's own `list_repos` line, not the first one in the list.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

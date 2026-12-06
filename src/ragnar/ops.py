@@ -58,7 +58,8 @@ async def _smoke(url: str, token: str, restricted: str | None, repo: str,
         check("tools exposed", names == TOOLS, ", ".join(sorted(names)))
         repos = _text(await client.call_tool("list_repos", {}))
         listed = repos.startswith(f"{repo}:") or f"\n{repo}:" in repos
-        check(f"list_repos shows {repo}", listed, repos.splitlines()[0] if repos else "")
+        line = next((x for x in repos.splitlines() if x.startswith(f"{repo}:")), repos.splitlines()[0] if repos else "")
+        check(f"list_repos shows {repo}", listed, line)
         t0 = time.perf_counter()
         res = await client.call_tool("search_code", {"query": DEFAULT_QUERIES[0], "repo": repo, "k": 5})
         body = _text(res)
